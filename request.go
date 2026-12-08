@@ -23,8 +23,8 @@ type requestConfig struct {
 	// idempotencyKey, when set, is sent as the Idempotency-Key header.
 	idempotencyKey string
 
-	// connectedAccountID, when set, is sent as the X-Connected-Account-ID
-	// header so the request is performed on a connected account's behalf.
+	// connectedAccountID, when set, is sent as the X-Account-Id header so the
+	// request is performed on a connected account's behalf.
 	connectedAccountID string
 
 	// rawBody, when set, replaces the JSON-encoded body. Used by multipart
@@ -51,7 +51,7 @@ func WithIdempotencyKey(key string) RequestOption {
 	}
 }
 
-// WithConnectedAccount sets the X-Connected-Account-ID header, so the request
+// WithConnectedAccount sets the X-Account-Id header, so the request
 // is performed on behalf of the given connected account rather than the
 // platform itself. Used by Connect integrations when acting as a connected
 // account (for example creating a transfer that debits its balance).

@@ -70,7 +70,7 @@ func (s *OrganizationService) GetMe(ctx context.Context) (*Organization, *Respon
 }
 
 // Get reads an organization by ID. An API key may only read the organization
-// it belongs to, or a connected account named in the X-Connected-Account-ID
+// it belongs to, or a connected account named in the X-Account-Id
 // header; any other ID returns 403. Unlike GetMe, this response populates
 // the capabilities and requirements blocks.
 func (s *OrganizationService) Get(ctx context.Context, organizationID string) (*Organization, *ResponseMeta, error) {

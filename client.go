@@ -65,7 +65,7 @@ const (
 	headerContentType        = "Content-Type"
 	headerAccept             = "Accept"
 	headerIdempotencyKey     = "Idempotency-Key"
-	headerConnectedAccountID = "X-Connected-Account-ID"
+	headerConnectedAccountID = "X-Account-Id"
 	headerRequestID          = "x-request-id"
 	headerRateLimitLimit     = "X-RateLimit-Limit"
 	headerRateLimitRemaining = "X-RateLimit-Remaining"

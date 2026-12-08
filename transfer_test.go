@@ -74,12 +74,16 @@ func TestTransferCreate(t *testing.T) {
 	}
 }
 
-// TestTransferCreateAsConnectedAccount verifies the X-Connected-Account-ID
-// header is sent when acting on a connected account's behalf.
+// TestTransferCreateAsConnectedAccount verifies the X-Account-Id header is
+// sent when acting on a connected account's behalf. The old
+// X-Connected-Account-ID name was silently ignored by the API.
 func TestTransferCreateAsConnectedAccount(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get(headerConnectedAccountID); got != "org_4d81fa9c2b6e0357" {
-			t.Errorf("X-Connected-Account-ID = %q, want org_4d81fa9c2b6e0357", got)
+			t.Errorf("X-Account-Id = %q, want org_4d81fa9c2b6e0357", got)
+		}
+		if got := r.Header.Get("X-Connected-Account-ID"); got != "" {
+			t.Errorf("stale X-Connected-Account-ID header = %q", got)
 		}
 		io.WriteString(w, transferExample)
 	})

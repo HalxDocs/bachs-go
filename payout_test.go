@@ -397,13 +397,23 @@ func TestCreateWithdrawal(t *testing.T) {
 		if r.Method != http.MethodPost {
 			t.Errorf("method = %s, want POST", r.Method)
 		}
-		if r.URL.Path != "/v1/payouts/withdrawals" {
-			t.Errorf("path = %q", r.URL.Path)
+		if r.URL.Path != "/v1/payouts" {
+			t.Errorf("path = %q, want /v1/payouts (/payouts/withdrawals is 405 live)", r.URL.Path)
+		}
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("request body is not valid JSON: %v", err)
+		}
+		if got["narration"] != "INV-1042" {
+			t.Errorf("narration = %v, want INV-1042", got["narration"])
 		}
 		io.WriteString(w, `{
 			"withdrawal_id": "wd_1a2b3c4d5e6f",
 			"status": "pending",
-			"provider_reference": null
+			"provider_reference": null,
+			"narration": "INV-1042",
+			"session_id": null
 		}`)
 	})
 
@@ -413,6 +423,7 @@ func TestCreateWithdrawal(t *testing.T) {
 		Amount:        "100.00",
 		PaymentMethod: "BANK_TRANSFER",
 		Reference:     "WD-20260222-001",
+		Narration:     "INV-1042",
 		Email:         "ops@example.com",
 		AccountNumber: "0123456789",
 		BankCode:      "058",
@@ -425,6 +436,26 @@ func TestCreateWithdrawal(t *testing.T) {
 	}
 	if res.ProviderReference != nil {
 		t.Errorf("ProviderReference = %v, want nil", *res.ProviderReference)
+	}
+}
+
+func TestListPayoutsByReference(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/payouts" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		if got := r.URL.Query().Get("reference"); got != "inv_1042" {
+			t.Errorf("reference = %q, want inv_1042", got)
+		}
+		io.WriteString(w, `{"items": [], "pagination": {"limit": 10}}`)
+	})
+
+	page, _, err := c.Payouts.List(context.Background(), ListParams{Reference: "inv_1042"})
+	if err != nil {
+		t.Fatalf("List returned error: %v", err)
+	}
+	if len(page.Items) != 0 {
+		t.Errorf("items = %+v, want empty", page.Items)
 	}
 }
 

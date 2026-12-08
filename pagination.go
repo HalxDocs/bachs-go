@@ -110,6 +110,10 @@ type ListParams struct {
 	// Charge returns only the record tied to this sale. Used by
 	// PlatformFees.List, which sends it as the charge query parameter.
 	Charge string
+
+	// Reference returns only the payout created with this reference. Used by
+	// Payouts.List, which sends it as the reference query parameter.
+	Reference string
 }
 
 // queryValues renders the params as URL query values. Fields that are unset
@@ -162,6 +166,9 @@ func (p ListParams) queryValues() url.Values {
 	}
 	if p.Charge != "" {
 		v.Set("charge", p.Charge)
+	}
+	if p.Reference != "" {
+		v.Set("reference", p.Reference)
 	}
 	return v
 }

@@ -400,6 +400,14 @@ type Payout struct {
 	// Reference is the client reference supplied at creation.
 	Reference *string `json:"reference"`
 
+	// Narration is the short note sent to the recipient's bank statement.
+	// Null when the payout was created without one.
+	Narration *string `json:"narration"`
+
+	// SessionID is the NIP session ID of a completed Nigerian bank payout.
+	// The recipient's bank uses it to trace the transfer. Null otherwise.
+	SessionID *string `json:"session_id"`
+
 	// Amount withdrawn in Currency.
 	Amount string `json:"amount"`
 
@@ -521,6 +529,11 @@ type CreateWithdrawalRequest struct {
 
 	// Description is an optional human-readable description.
 	Description string `json:"description,omitempty"`
+
+	// Narration is a short note for the recipient's bank statement. At most
+	// 100 characters; many banks show only the first few. Verified live: an
+	// over-long value is refused with VALIDATION_ERROR.
+	Narration string `json:"narration,omitempty"`
 }
 
 // CreateWithdrawalResponse is the result of Payouts.CreateWithdrawal.
@@ -673,8 +686,8 @@ func (s *PayoutService) ListBanks(ctx context.Context, countryCode string) (*Ban
 }
 
 // List returns a page of payout withdrawals for your organization, newest
-// first. Filter with ListParams.StatusFilter ("requested", "pending",
-// "processing", "approved", "rejected", "completed", or "failed").
+// first. Filter with ListParams.StatusFilter, or with ListParams.Reference to
+// find the payout created under your own reference (at most one result).
 func (s *PayoutService) List(ctx context.Context, params ListParams) (*Page[Payout], *ResponseMeta, error) {
 	var env pageEnvelope[Payout]
 	meta, err := s.request(ctx, http.MethodGet, queryPath("/payouts", params), nil, &env)
@@ -699,7 +712,7 @@ func (s *PayoutService) Get(ctx context.Context, withdrawalID string) (*Payout, 
 // request cannot double-pay.
 func (s *PayoutService) CreateWithdrawal(ctx context.Context, req CreateWithdrawalRequest, opts ...RequestOption) (*CreateWithdrawalResponse, *ResponseMeta, error) {
 	var out CreateWithdrawalResponse
-	meta, err := s.request(ctx, http.MethodPost, "/payouts/withdrawals", req, &out, opts...)
+	meta, err := s.request(ctx, http.MethodPost, "/payouts", req, &out, opts...)
 	if err != nil {
 		return nil, meta, err
 	}

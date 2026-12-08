@@ -4,10 +4,22 @@ All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [v1.7.0] - 2026-12-08
+
+### Fixed
+
+- `WithConnectedAccount` now sends `X-Account-Id`. The previous
+  `X-Connected-Account-ID` header was ignored by the API, so every
+  "act as account" request silently ran as the platform itself.
+- `Payouts.CreateWithdrawal` now posts to `/v1/payouts`. The old
+  `/payouts/withdrawals` path returns `405 METHOD_NOT_ALLOWED`.
 
 ### Added
 
+- `CreateVirtualAccountRequest.BankCode` plus `VirtualAccountBank*`
+  constants, to choose the bank that holds the number (verified live).
+- `CreateWithdrawalRequest.Narration`, `Payout.Narration`, `Payout.SessionID`,
+  and `ListParams.Reference` for the `?reference=` payout filter.
 - Typed refund webhook payload: `RefundEventData` in the `webhook`
   package covers the `refund.created`, `refund.paid`, and `refund.failed`
   events, which share one shape.

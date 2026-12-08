@@ -27,6 +27,9 @@ func TestVirtualAccountCreate(t *testing.T) {
 		if got["currency"] != "NGN" {
 			t.Errorf("currency = %v, want NGN", got["currency"])
 		}
+		if got["bank_code"] != VirtualAccountBankNombank {
+			t.Errorf("bank_code = %v, want %s", got["bank_code"], VirtualAccountBankNombank)
+		}
 
 		io.WriteString(w, `{
 			"id": "va_8Hs2kQ4mZpXv",
@@ -39,7 +42,10 @@ func TestVirtualAccountCreate(t *testing.T) {
 		}`)
 	})
 
-	va, _, err := c.VirtualAccounts.Create(context.Background(), CreateVirtualAccountRequest{Currency: "NGN"})
+	va, _, err := c.VirtualAccounts.Create(context.Background(), CreateVirtualAccountRequest{
+		Currency: "NGN",
+		BankCode: VirtualAccountBankNombank,
+	})
 	if err != nil {
 		t.Fatalf("Create returned error: %v", err)
 	}

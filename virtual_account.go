@@ -52,12 +52,30 @@ type VirtualAccount struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Banks that can hold a virtual account number, for
+// CreateVirtualAccountRequest.BankCode. Source:
+// https://docs.bachs.io/guides/virtual-accounts/overview#choose-the-bank
+const (
+	VirtualAccountBankGlobus  = "103"
+	VirtualAccountBankNombank = "090645"
+	VirtualAccountBank78      = "110072"
+)
+
 // CreateVirtualAccountRequest is the payload for VirtualAccounts.Create. Name
-// the currency to issue a number in.
+// the currency to issue a number in, and optionally the bank that holds it.
 type CreateVirtualAccountRequest struct {
 	// Currency to issue the number in. "NGN" is the only currency issued
 	// today. Required.
 	Currency string `json:"currency"`
+
+	// BankCode picks the bank that holds the number: one of
+	// VirtualAccountBankGlobus, VirtualAccountBankNombank, or
+	// VirtualAccountBank78. You get that bank or a 400, never a different
+	// one. Leave it out to let Bachs choose (and retry another bank on an
+	// outage). It only counts the first time: an existing number keeps its
+	// bank whatever you send. Verified live: an unknown code is rejected
+	// with VALIDATION_ERROR.
+	BankCode string `json:"bank_code,omitempty"`
 }
 
 // Create issues a fixed bank account number for the given currency. Calling

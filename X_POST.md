@@ -1,174 +1,72 @@
-# X post — bachs-go synced + audited
+# X post — bachs-go synced + audited (single full post)
 
-Ready-to-paste posts. **`X_POST_URL`** is a placeholder — paste the live X
-post URL into `CHANGELOG.md` once published.
+Ready-to-paste **single** post (X Premium long-form; no thread). **`X_POST_URL`**
+placeholder for the live X post URL is referenced in `CHANGELOG.md`; it is not
+needed inside the post.
 
 **Links**
 
 - Repo: https://github.com/HalxDocs/bachs-go
-- Releases: https://github.com/HalxDocs/bachs-go/releases/tag/v1.9.0 (v1.9.0 · v1.8.0 · v1.7.0)
+- Releases: v1.9.0 · v1.8.0 · v1.7.0
 - Changelog: https://github.com/HalxDocs/bachs-go/blob/main/CHANGELOG.md
 - Install: `go get github.com/HalxDocs/bachs-go@v1.9.0`
 
 ---
 
-## Single post (280 chars)
+```md
+bachs-go — Go SDK for Bachs payments — is now caught up + audited.
 
-```
-bachs-go synced + audited against Bachs. Payouts, Connect, webhooks, seats + card data fixed. v1.7-1.9, atomic commits, 99.4% tests, verified in sandbox.
+The SDK was ~8 weeks behind. I checked every endpoint, webhook event, error code and payout/Connect shape against the live docs, the published OpenAPI specs, and real sandbox calls. A separate full re-review then caught four more real defects. Everything is fixed, tested, verified, documented and released — in small atomic commits. All shapes are verified, nothing speculative.
 
-go get github.com/HalxDocs/bachs-go@v1.9.0
-https://github.com/HalxDocs/bachs-go
-```
+Shipped today (v1.7.0 + v1.8.0 + v1.9.0)
 
-## Thread (each tweet ≤ 280 chars)
+v1.7.0
+• WithConnectedAccount now sends X-Account-Id. The old X-Connected-Account-ID was silently ignored, so every "act as account" request silently ran as your platform.
+• Payout creation fixed: POST /v1/payouts, not dead /payouts/withdrawals (was 405).
+• Virtual accounts can choose their bank (bank_code; Globus, Bank78, Nombank verified live).
+• Payouts support narration, session_id (NIP session for Nigerian bank payouts), and find-payout-by-your-reference (GET /v1/payouts?reference=).
+• Typed refund payloads: refund.created / paid / failed share one shape.
 
-**1/**
-```
-bachs-go (Go SDK for Bachs payments) is caught up + audited.
+v1.8.0
+• Connected-account dashboards: light + full modes; which settings the person may change; dashboard access; login links; dashboard invites.
+• Account links: liveness + payout_destination, plus onboarding/update; liveness_owed on the account.
+• International payouts flag; capability status detail; capability withdrawal; international outputs.
+• Account lifecycle: closure checks + soft removal.
+• Webhooks: enable/disable endpoint; disabled_at + disabled_reason.
+• Event coverage + typed payloads: payout_destination.approved / rejected, payment_method.saved, app.deauthorized, account.tasks_requested, capability.updated, account.updated.
+• Payment details: card fingerprint + cardholder name; sender_bank_code + narration.
+• Billing: subscription seat counts + per-item changes.
+• Payout destinations: sort_code, routing_number and related bank rails.
+• ~40 documented error codes.
 
-~8 weeks behind. Checked every endpoint, event, error code, Connect/payout shape against docs + OpenAPI + live sandbox. An independent re-review caught 4 more real defects.
+v1.9.0 — deep audit, independently re-checked vs official OpenAPI + docs + sandbox
 
-https://github.com/HalxDocs/bachs-go
-```
-
-**2/**
-```
-Biggest find: payouts.
-
-v1.7.0 only fixed the URL, not the contract. v1.9.0 sends exactly what POST /v1/payouts reads + decodes what it returns:
-
+Payouts. The create-payout request can no longer send fields the API ignores. It sends exactly what POST /v1/payouts reads:
 • destination
-• amount XOR quote_id
-• id, fee, total_debited, source_currency
+• amount OR quote_id (exactly one)
+• optional reference, narration, metadata
+Local validation rejects a missing destination or amount/quote conflict. The response decodes the documented payout object: id, status, amount, currency, source_currency, fee, total_debited, destination, reference, narration, session_id, failure_reason, created_at, completed_at. Legacy alias WithdrawalID still populates from id; old request fields are kept inert, not removed.
 
-go get github.com/HalxDocs/bachs-go@v1.9.0
-```
+Connected accounts. Closure-check blockers decode correctly as {kind, detail}; it previously failed precisely when an account couldn't close. CapabilityRequest.Requested is now *bool, so an international payouts request can omit requested; sending requested:false with international:true is rejected with 422. A caller must not send read-only view_payments; it's never marshaled. The other dashboard switches send false correctly. Negative seat counts are rejected locally. Card details keep cardholder_name; fingerprint is nullable. Nothing already verified was broken.
 
-**3/**
-```
-v1.7.0 fixes:
-• WithConnectedAccount sent X-Connected-Account-ID; API reads X-Account-Id. Acting-as-account calls silently ran as your platform.
-• Payout create hit dead /payouts/withdrawals (405); correct route POST /v1/payouts.
-• Virtual accounts can pick their bank.
-```
+Quality. gofmt · go vet · go build · go test -race -count=1 · coverage 99.4% + webhook 100%. Every live-verified fix was reproduced against sandbox first; shapes checked against official OpenAPI, API reference, event docs, error reference. One bug/feature per commit; README + Keep-a-Changelog; GitHub Releases; module proxy; API key never written to disk.
 
-**4/**
-```
-Payouts got:
-• narration (100 chars) + session_id
-• find payout by your reference
-• created/completed + failure fields
-• destination routing fields (sort_code, routing_number…)
-• payout_destination.approved / .rejected events
-• fee + total_debited for reconciliation
-```
-
-**5/**
-```
-Connect accounts got:
-• dashboards + what users may change
-• login links + dashboard invites
-• liveness + payout-destination links
-• international payouts flag
-• capability withdrawal + status detail
-• removal + closure checks
-• app.deauthorized + account.tasks_requested
-```
-
-**6/**
-```
-Payments + billing got:
-• card fingerprint + cardholder name
-• sender_bank_code + narration
-• subscription seat counts + per-item change
-• payment_method.saved event
-• ~40 documented error codes
-• full Connect event typed payloads
-```
-
-**7/**
-```
-v1.9.0 audit — my diff re-checked vs official OpenAPI:
-• payout can't send ignored fields
-• payout response keeps alias WithdrawalID; adds ID
-• blockers are {kind, detail}
-• international can omit requested:false
-• view_payments never marshaled
-• seats can't go below 1
-```
-
-**8/**
-```
-Verified, not asserted:
-• gofmt · vet · build · test -race
-• coverage 99.4% + webhook 100%
-• live sandbox reproduction
-• key never written to disk
-• atomic commits; README + CHANGELOG
-• GitHub releases; module proxy
-
-go get github.com/HalxDocs/bachs-go@v1.9.0
-```
-
-**9/**
-```
-Migration (v1.9.0):
-• CapabilityRequest.Requested → *bool; bachs.Bool(true); nil=omit
-• Blockers → []ClosureBlocker{kind,detail}
-• Fingerprint → *string
-• CreateWithdrawal → Destination + Amount|QuoteID; old fields inert
+Migration (v1.9.0)
+• CapabilityRequest.Requested → *bool. Use bachs.Bool(true); nil leaves it out. (also added helper Bool)
+• ClosureCheck.Blockers → []ClosureBlocker{kind, detail}
+• Fingerprint fields → *string (nullable)
+• CreateWithdrawalRequest → Destination + Amount OR QuoteID. Replace legacy from_currency/to_currency/payment_method/email/payout_destination_id/… PayoutDestinationID still maps to destination; everything else no longer sent.
 • Full notes: CHANGELOG.md
-```
 
-**10/**
-```
+Get it
+go get github.com/HalxDocs/bachs-go@v1.9.0
+
 Links
 Repo: https://github.com/HalxDocs/bachs-go
 Release v1.9.0: https://github.com/HalxDocs/bachs-go/releases/tag/v1.9.0
-Changelog: …/blob/main/CHANGELOG.md
-X post: X_POST_URL
+Release v1.8.0: https://github.com/HalxDocs/bachs-go/releases/tag/v1.8.0
+Release v1.7.0: https://github.com/HalxDocs/bachs-go/releases/tag/v1.7.0
+Changelog: https://github.com/HalxDocs/bachs-go/blob/main/CHANGELOG.md
 
-#golang #payments #api #sdk #bachs #fintech
-```
-
-## Suggested standalone long-form post (X Premium)
-
-```
-bachs-go — Go SDK for Bachs payments — is now caught up + audited.
-
-The SDK was ~8 weeks behind. I checked every endpoint, webhook event, error code and payout/Connect shape against the live docs, the published OpenAPI specs, and real sandbox calls. A separate full re-review then caught four more real defects. Everything is fixed, tested, verified, documented and released — in small atomic commits.
-
-Shipped:
-
-v1.7.0
-• WithConnectedAccount now sends X-Account-Id (old header silently ignored; acting-as-account calls ran as platform)
-• Payout creation fixed: POST /v1/payouts instead of dead /payouts/withdrawals
-• Virtual accounts can choose their bank (bank_code; Globus / Bank78 / Nombank verified live)
-• Payouts: narration, session_id, find by reference
-• Typed refund payloads
-
-v1.8.0
-• Connected-account dashboards (light/full), login links, dashboard invites, what users can change
-• International payouts flag; capability status; withdrawal; liveness + payout-destination links
-• Account removal + closure checks
-• Webhook enable/disable + disabled reason
-• New event types + typed payloads
-• Card fingerprint + cardholder name
-• Subscription seat counts + per-item changes
-• Bank routing fields; ~40 documented error codes
-
-v1.9.0 (deep audit, independently re-checked vs official OpenAPI + docs + sandbox)
-• Payout create request/response contract fixed exactly: destination + amount XOR quote_id; correct response id/fee/total_debited; no ignored fields sent; local validation
-• Closure check blockers decoded correctly (kind + detail)
-• International payouts can be requested without requested:false (API rejects it); read-only view_payments never sent
-• Card fields corrected; seat counts can't go below 1
-• Legacy aliases keep old callers working; old fields kept inert, not removed
-
-Quality: gofmt + vet + build + race tested + coverage 99.4% + webhook 100%; README + Keep-a-Changelog; GitHub releases; module proxy; key never written to disk.
-
-go get github.com/HalxDocs/bachs-go@v1.9.0
-https://github.com/HalxDocs/bachs-go
-
-#golang #payments #api #sdk #bachs #fintech
+#golang #payments #api #sdk #bachs #fintech #webhooks #connect
 ```

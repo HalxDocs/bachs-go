@@ -266,8 +266,8 @@ account, _, _ := client.ConnectedAccounts.Create(ctx, bachs.CreateConnectedAccou
     Configuration: map[string]bachs.PersonaConfig{
         bachs.AccountPersonaRecipient: {
             Capabilities: map[string]bachs.CapabilityRequest{
-                "payouts":   {Requested: true},
-                "transfers": {Requested: true},
+                "payouts":   {Requested: bachs.Bool(true)},
+                "transfers": {Requested: bachs.Bool(true)},
             },
         },
     },

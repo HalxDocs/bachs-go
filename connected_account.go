@@ -2,6 +2,7 @@ package bachs
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"time"
@@ -158,8 +159,10 @@ type ConnectedAccount struct {
 // none mode reads every switch as false. Source:
 // https://docs.bachs.io/connect/seller-dashboard
 type DashboardFeatures struct {
-	// ViewPayments is always on in light and full mode and cannot be sent.
-	ViewPayments bool `json:"view_payments,omitempty"`
+	// ViewPayments is always on in light and full mode. It is read-only:
+	// MarshalJSON omits it, because sending it returns
+	// unknown_dashboard_feature.
+	ViewPayments bool `json:"view_payments"`
 	// PayoutSchedule lets them change how often they are paid out.
 	PayoutSchedule *bool `json:"payout_schedule,omitempty"`
 	// ManualPayouts lets them withdraw by hand.
@@ -168,6 +171,25 @@ type DashboardFeatures struct {
 	ChangePayoutDestination *bool `json:"change_payout_destination,omitempty"`
 	// Refunds lets them refund their own payments.
 	Refunds *bool `json:"refunds,omitempty"`
+}
+
+// MarshalJSON sends only the four writable switches. ViewPayments is a
+// read-only value on responses; the API rejects it in requests.
+func (f DashboardFeatures) MarshalJSON() ([]byte, error) {
+	out := map[string]any{}
+	if f.PayoutSchedule != nil {
+		out["payout_schedule"] = *f.PayoutSchedule
+	}
+	if f.ManualPayouts != nil {
+		out["manual_payouts"] = *f.ManualPayouts
+	}
+	if f.ChangePayoutDestination != nil {
+		out["change_payout_destination"] = *f.ChangePayoutDestination
+	}
+	if f.Refunds != nil {
+		out["refunds"] = *f.Refunds
+	}
+	return json.Marshal(out)
 }
 
 // CapabilityStatus is the state of one capability on a connected account.
@@ -388,8 +410,10 @@ type CreateConnectedAccountRequest struct {
 // CapabilityRequest requests one capability for a connected account.
 type CapabilityRequest struct {
 	// Requested is true to request the capability, or false to withdraw one
-	// that has not gone live yet. Live capabilities return capability_active.
-	Requested bool `json:"requested"`
+	// that has not gone live yet. Leave it nil to omit the field: an
+	// international-only payouts request must do so, because
+	// requested:false with international:true is rejected with 422.
+	Requested *bool `json:"requested,omitempty"`
 
 	// International, on payouts only, lets the account be paid out to mobile
 	// money or to banks outside Nigeria. Sending it on another capability is

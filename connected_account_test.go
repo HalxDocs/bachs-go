@@ -106,8 +106,8 @@ func TestConnectedAccountCreate(t *testing.T) {
 		Configuration: map[string]PersonaConfig{
 			AccountPersonaRecipient: {
 				Capabilities: map[string]CapabilityRequest{
-					"payouts":   {Requested: true},
-					"transfers": {Requested: true},
+					"payouts":   {Requested: boolPtr(true)},
+					"transfers": {Requested: boolPtr(true)},
 				},
 			},
 		},
@@ -263,7 +263,7 @@ func TestConnectedAccountRequestCapabilities(t *testing.T) {
 	acct, _, err := c.ConnectedAccounts.RequestCapabilities(context.Background(), "org_1", UpdateConnectedAccountRequest{
 		Configuration: map[string]PersonaConfig{
 			AccountPersonaRecipient: {
-				Capabilities: map[string]CapabilityRequest{"conversions": {Requested: true}},
+				Capabilities: map[string]CapabilityRequest{"conversions": {Requested: boolPtr(true)}},
 			},
 		},
 	})
@@ -557,13 +557,16 @@ func TestRequestCapabilitiesInternational(t *testing.T) {
 		if payouts["international"] != true {
 			t.Errorf("payouts = %v, want international=true", payouts)
 		}
+		if _, present := payouts["requested"]; present {
+			t.Errorf("requested must be omitted for an international-only request: %v", payouts)
+		}
 		io.WriteString(w, connectedAccountExample)
 	})
 
 	_, _, err := c.ConnectedAccounts.RequestCapabilities(context.Background(), "acct_1", UpdateConnectedAccountRequest{
 		Configuration: map[string]PersonaConfig{
 			"recipient": {Capabilities: map[string]CapabilityRequest{
-				"payouts": {Requested: true, International: boolPtr(true)},
+				"payouts": {International: boolPtr(true)},
 			}},
 		},
 	})

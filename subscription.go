@@ -244,8 +244,9 @@ type UpdateSubscriptionRequest struct {
 	// alone.
 	Metadata any `json:"metadata,omitempty"`
 
-	// ProrationBehavior is how a plan change is settled: "invoice_now"
-	// (default), "next_cycle", or "none". Only valid with ProductID.
+	// ProrationBehavior is how a plan or seat change is settled:
+	// "invoice_now" (default), "next_cycle", or "none". Only valid with
+	// ProductID or Seats.
 	ProrationBehavior string `json:"proration_behavior,omitempty"`
 }
 
@@ -253,6 +254,9 @@ type UpdateSubscriptionRequest struct {
 // combined or missing intents fails fast with a clear error instead of
 // reaching the API.
 func (r UpdateSubscriptionRequest) validate() error {
+	if r.Seats < 0 {
+		return errors.New("bachs: seats must be at least 1")
+	}
 	if r.ProrationBehavior != "" && r.ProductID == "" && r.Seats == 0 {
 		return errors.New("bachs: proration_behavior only applies to a plan or seat change (product_id or seats)")
 	}

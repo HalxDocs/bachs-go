@@ -211,3 +211,34 @@ func TestPaymentGetMethodDetails(t *testing.T) {
 		t.Errorf("VirtualAccount = %+v", bt.VirtualAccount)
 	}
 }
+
+func TestPaymentCardFingerprint(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{
+			"payment_id": "ch_1",
+			"status": "succeeded",
+			"payment_method_details": {
+				"type": "card",
+				"card": {
+					"brand": "visa",
+					"last4": "4242",
+					"exp_month": 12,
+					"exp_year": 2034,
+					"fingerprint": "card_abc123"
+				}
+			}
+		}`)
+	})
+
+	p, _, err := c.Payments.Get(context.Background(), "ch_1")
+	if err != nil {
+		t.Fatalf("Get returned error: %v", err)
+	}
+	if p.PaymentMethodDetails == nil || p.PaymentMethodDetails.Card == nil {
+		t.Fatalf("card details missing: %+v", p.PaymentMethodDetails)
+	}
+	card := p.PaymentMethodDetails.Card
+	if card.Brand != "visa" || card.Last4 != "4242" || card.Fingerprint != "card_abc123" || card.ExpYear != 2034 {
+		t.Errorf("card = %+v", card)
+	}
+}

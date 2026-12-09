@@ -323,3 +323,24 @@ func TestNewTypedPayloads(t *testing.T) {
 		}
 	})
 }
+
+func TestCollectionSucceededCardFingerprint(t *testing.T) {
+	var e Event
+	if err := json.Unmarshal([]byte(`{"type":"collection.succeeded","data":{
+		"charge_id":"ch_1","payment_method_details":{
+			"type":"card",
+			"card":{"brand":"visa","last4":"4242","exp_month":12,"exp_year":2034,"fingerprint":"card_abc123"}
+		}}}`), &e); err != nil {
+		t.Fatal(err)
+	}
+	var d CollectionSucceededData
+	if err := e.DataAs(&d); err != nil {
+		t.Fatal(err)
+	}
+	if d.PaymentMethodDetails == nil || d.PaymentMethodDetails.Card == nil {
+		t.Fatalf("card details missing: %+v", d.PaymentMethodDetails)
+	}
+	if d.PaymentMethodDetails.Card.Fingerprint != "card_abc123" {
+		t.Errorf("fingerprint = %q", d.PaymentMethodDetails.Card.Fingerprint)
+	}
+}

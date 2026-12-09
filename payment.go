@@ -132,6 +132,25 @@ type PaymentMethodDetails struct {
 	// BankTransfer holds the sender details for a bank transfer payment.
 	// Null for other methods.
 	BankTransfer *PaymentBankTransferDetails `json:"bank_transfer,omitempty"`
+
+	// Card holds details of a card payment. Fingerprint identifies the card
+	// itself and stays the same across payments by any customer using it.
+	Card *PaymentCardDetails `json:"card,omitempty"`
+}
+
+// PaymentCardDetails describes the card used for a card payment, including
+// its stable fingerprint. Source: https://docs.bachs.io/api-reference/payments/object
+type PaymentCardDetails struct {
+	// Brand is the card network (for example "visa").
+	Brand string `json:"brand"`
+	// Last4 is the card's last four digits.
+	Last4 string `json:"last4"`
+	// ExpMonth and ExpYear are the card's expiry.
+	ExpMonth int `json:"exp_month"`
+	ExpYear  int `json:"exp_year"`
+	// Fingerprint names the card, so one card used by many customers can be
+	// spotted. Present on older card payments too where the record exists.
+	Fingerprint string `json:"fingerprint"`
 }
 
 // PaymentBankTransferDetails names the sender of a bank transfer payment:

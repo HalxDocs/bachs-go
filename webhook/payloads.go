@@ -97,6 +97,23 @@ type CollectionPaymentMethodDetails struct {
 	// BankTransfer holds the sender details for a bank transfer. Null for
 	// other methods.
 	BankTransfer *CollectionBankTransferDetails `json:"bank_transfer"`
+
+	// Card holds details of a card payment, including its fingerprint.
+	Card *CollectionCardDetails `json:"card"`
+}
+
+// CollectionCardDetails describes the card on a collection.succeeded event.
+// Fingerprint is stable for one card across all payments to your account.
+type CollectionCardDetails struct {
+	// Brand is the card network (for example "visa").
+	Brand string `json:"brand"`
+	// Last4 is the card's last four digits.
+	Last4 string `json:"last4"`
+	// ExpMonth and ExpYear are the card's expiry.
+	ExpMonth int `json:"exp_month"`
+	ExpYear  int `json:"exp_year"`
+	// Fingerprint identifies the card itself.
+	Fingerprint string `json:"fingerprint"`
 }
 
 // CollectionSucceededData is the typed payload of a "collection.succeeded"

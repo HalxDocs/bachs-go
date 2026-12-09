@@ -4,6 +4,33 @@ All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v1.9.0] - 2026-12-09
+
+### Fixed
+
+- `CreateWithdrawal` now sends the fields `POST /v1/payouts` actually reads
+  (`destination`, and exactly one of `amount` or `quote_id`) and validates
+  them locally. The previous body omitted `destination` and was rejected
+  with `400`; the response now decodes the documented payout object.
+- `GetClosureCheck` decodes `blockers` as `{kind, detail}` objects; the
+  string slice failed to decode precisely when an account could not close.
+- `CapabilityRequest.Requested` is now `*bool`, so an
+  `international: true` request can omit it. The old `bool` always sent
+  `requested: false`, which the API rejects with `422`.
+- `DashboardFeatures` never sends the read-only `view_payments` switch
+  (previously `unknown_dashboard_feature` on a round-trip).
+- Negative `seats` values are rejected locally.
+- Card details keep `cardholder_name` and a nullable `fingerprint`; bank
+  transfers keep `sender_bank_code` and `narration`.
+
+### Changed
+
+- **Breaking:** `CapabilityRequest.Requested` is `*bool` — use
+  `bachs.Bool(true)` or leave it nil.
+- **Breaking:** `ClosureCheck.Blockers` is `[]ClosureBlocker`.
+- **Breaking:** `PaymentCardDetails.Fingerprint` /
+  `CollectionCardDetails.Fingerprint` are `*string`.
+
 ## [v1.8.0] - 2026-12-09
 
 ### Added

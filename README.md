@@ -110,10 +110,13 @@ client, err := bachs.NewClient("sk_live_...", bachs.WithProduction())
 
 ### Upgrading
 
-v1.4.0–v1.7.0 replace SDK shapes that never worked against the live API
+v1.4.0–v1.9.0 replace SDK shapes that never worked against the live API
 (dead paths, ignored headers, undecodable responses). If you are coming
 from v1.3.0 or earlier:
 
+- **v1.9.0** — `CapabilityRequest.Requested` is now `*bool` (`nil` leaves it
+  out; use `bachs.Bool(true)`), `ClosureCheck.Blockers` is
+  `[]ClosureBlocker`, and card `Fingerprint` fields are `*string`.
 - **v1.7.0** — `WithConnectedAccount` sends the `X-Account-Id` header the
   API actually reads; `Payouts.CreateWithdrawal` posts to `/v1/payouts`
   (the old `/payouts/withdrawals` is `405`). Check any retry logic built

@@ -281,7 +281,10 @@ func TestServiceErrorBranches(t *testing.T) {
 			return meta, err
 		}},
 		{"Payouts.CreateWithdrawal", func(c *Client) (*ResponseMeta, error) {
-			_, meta, err := c.Payouts.CreateWithdrawal(ctx, CreateWithdrawalRequest{})
+			_, meta, err := c.Payouts.CreateWithdrawal(ctx, CreateWithdrawalRequest{
+				Destination: "pd_1",
+				Amount:      "1.00",
+			})
 			return meta, err
 		}},
 

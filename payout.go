@@ -213,6 +213,12 @@ type CreatePayoutDestinationRequest struct {
 	// BankName for bank accounts.
 	BankName string `json:"bank_name,omitempty"`
 
+	// RoutingNumber for scheme-routed US bank accounts (ABA routing number).
+	RoutingNumber string `json:"routing_number,omitempty"`
+
+	// SortCode for UK Faster Payments bank accounts.
+	SortCode string `json:"sort_code,omitempty"`
+
 	// Scheme is the bank rail (for example "ach"). Required for USD and CAD
 	// banks.
 	Scheme string `json:"scheme,omitempty"`
@@ -261,6 +267,8 @@ func (r CreatePayoutDestinationRequest) marshalCreateDestination() map[string]an
 	put("account_name", r.AccountName)
 	put("bank_code", r.BankCode)
 	put("bank_name", r.BankName)
+	put("routing_number", r.RoutingNumber)
+	put("sort_code", r.SortCode)
 	put("scheme", r.Scheme)
 	if r.BankAddress != nil {
 		out["bank_address"] = r.BankAddress
@@ -299,6 +307,12 @@ type UpdatePayoutDestinationRequest struct {
 
 	// BankName replaces the bank name.
 	BankName *string `json:"bank_name,omitempty"`
+
+	// RoutingNumber replaces the ABA routing number of a US bank account.
+	RoutingNumber *string `json:"routing_number,omitempty"`
+
+	// SortCode replaces the sort code of a UK bank account.
+	SortCode *string `json:"sort_code,omitempty"`
 
 	// PhoneNumber replaces the mobile-money number.
 	PhoneNumber *string `json:"phone_number,omitempty"`

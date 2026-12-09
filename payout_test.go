@@ -468,6 +468,8 @@ func TestMarshalCreateDestinationPrefersCanonical(t *testing.T) {
 		Name:            "US operating account",
 		Label:           "ignored label",
 		Scheme:          "ach",
+		RoutingNumber:   "026009593",
+		SortCode:        "20-00-00",
 		BankAddress:     &PayoutBankAddress{City: &city},
 		Metadata:        map[string]any{"k": "v"},
 	}.marshalCreateDestination()
@@ -481,8 +483,8 @@ func TestMarshalCreateDestinationPrefersCanonical(t *testing.T) {
 	if _, present := got["label"]; present {
 		t.Errorf("label should not be sent: %v", got)
 	}
-	if got["scheme"] != "ach" {
-		t.Errorf("scheme = %v", got["scheme"])
+	if got["scheme"] != "ach" || got["routing_number"] != "026009593" || got["sort_code"] != "20-00-00" {
+		t.Errorf("bank rail fields = %v", got)
 	}
 	addr, ok := got["bank_address"].(*PayoutBankAddress)
 	if !ok || addr.City == nil || *addr.City != "Charlotte" {

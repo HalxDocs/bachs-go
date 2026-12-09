@@ -405,37 +405,53 @@ func TestCreateWithdrawal(t *testing.T) {
 		if err := json.Unmarshal(body, &got); err != nil {
 			t.Fatalf("request body is not valid JSON: %v", err)
 		}
-		if got["narration"] != "INV-1042" {
-			t.Errorf("narration = %v, want INV-1042", got["narration"])
+		if got["destination"] != "pd_7Kq2mNv4XbR9dLc0" {
+			t.Errorf("destination = %v, want pd_7Kq2mNv4XbR9dLc0", got["destination"])
 		}
+		if got["amount"] != "5000.00" || got["narration"] != "INV-1042" {
+			t.Errorf("amount/narration = %v/%v", got["amount"], got["narration"])
+		}
+		if _, present := got["payout_destination_id"]; present {
+			t.Errorf("legacy payout_destination_id must not be sent: %s", body)
+		}
+		if _, present := got["from_currency"]; present {
+			t.Errorf("ignored from_currency must not be sent: %s", body)
+		}
+		// The documented Create Payout response uses "id", not "withdrawal_id".
 		io.WriteString(w, `{
-			"withdrawal_id": "wd_1a2b3c4d5e6f",
+			"id": "pay_4Xr9dLc0mNv7Kq2B",
 			"status": "pending",
-			"provider_reference": null,
+			"amount": "5000.00",
+			"currency": "NGN",
+			"source_currency": "NGN",
+			"fee": "100.00",
+			"total_debited": "5100.00",
+			"destination": "pd_7Kq2mNv4XbR9dLc0",
+			"reference": "payout-2026-08-07-001",
 			"narration": "INV-1042",
-			"session_id": null
+			"session_id": null,
+			"failure_reason": null,
+			"created_at": "2026-08-07T14:30:00.000Z"
 		}`)
 	})
 
 	res, _, err := c.Payouts.CreateWithdrawal(context.Background(), CreateWithdrawalRequest{
-		FromCurrency:  "USD",
-		ToCurrency:    "NGN",
-		Amount:        "100.00",
-		PaymentMethod: "BANK_TRANSFER",
-		Reference:     "WD-20260222-001",
-		Narration:     "INV-1042",
-		Email:         "ops@example.com",
-		AccountNumber: "0123456789",
-		BankCode:      "058",
+		Destination: "pd_7Kq2mNv4XbR9dLc0",
+		Amount:      "5000.00",
+		Reference:   "payout-2026-08-07-001",
+		Narration:   "INV-1042",
 	})
 	if err != nil {
 		t.Fatalf("CreateWithdrawal returned error: %v", err)
 	}
-	if res.WithdrawalID != "wd_1a2b3c4d5e6f" || res.Status != "pending" {
+	if res.ID != "pay_4Xr9dLc0mNv7Kq2B" || res.Status != "pending" {
 		t.Errorf("res = %+v", res)
 	}
-	if res.ProviderReference != nil {
-		t.Errorf("ProviderReference = %v, want nil", *res.ProviderReference)
+	if res.WithdrawalID != res.ID {
+		t.Errorf("legacy WithdrawalID = %q, want %q", res.WithdrawalID, res.ID)
+	}
+	if res.TotalDebited == nil || *res.TotalDebited != "5100.00" {
+		t.Errorf("TotalDebited = %v", res.TotalDebited)
 	}
 }
 

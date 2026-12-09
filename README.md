@@ -362,16 +362,13 @@ destination, _, _ := client.Payouts.CreateDestination(ctx, bachs.CreatePayoutDes
 })
 
 withdrawal, _, _ := client.Payouts.CreateWithdrawal(ctx, bachs.CreateWithdrawalRequest{
-    FromCurrency:        "USD",
-    ToCurrency:          "NGN",
-    Amount:              "100.00",
-    PaymentMethod:       "BANK_TRANSFER",
-    Reference:           "WD-001",
-    Email:               "ops@example.com",
-    PayoutDestinationID: destination.ID,
+    Destination: destination.ID,
+    Amount:      "100.00",
+    Reference:   "WD-001",
+    Narration:   "Invoice 1042",
 })
 
-payout, _, _ := client.Payouts.Get(ctx, withdrawal.WithdrawalID)
+payout, _, _ := client.Payouts.Get(ctx, withdrawal.ID)
 page, _, _ := client.Payouts.List(ctx, bachs.ListParams{StatusFilter: "processing"})
 
 destination, _, _ := client.Payouts.GetDestination(ctx, destination.ID)

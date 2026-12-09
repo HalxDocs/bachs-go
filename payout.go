@@ -2,6 +2,8 @@ package bachs
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"time"
@@ -405,7 +407,13 @@ type BankList struct {
 // Payout is a withdrawal of funds from your organization balance to one of
 // your payout destinations.
 type Payout struct {
-	// WithdrawalID uniquely identifies the withdrawal.
+	// ID is the payout ID (for example "pay_..."), the field the API returns
+	// on create, retrieve and list. Use it to look a payout up.
+	ID string `json:"id"`
+
+	// WithdrawalID is a legacy alias for ID, kept so older callers keep
+	// working. It is filled from ID when the API response has no
+	// withdrawal_id (which it never does today).
 	WithdrawalID string `json:"withdrawal_id"`
 
 	// OrganizationID the withdrawal belongs to.
@@ -425,8 +433,22 @@ type Payout struct {
 	// Amount withdrawn in Currency.
 	Amount string `json:"amount"`
 
-	// Currency debited from the balance.
+	// Currency is the destination currency: Amount is denominated in it.
 	Currency string `json:"currency"`
+
+	// SourceCurrency is the balance currency debited. Fee and TotalDebited are
+	// denominated in it; it equals Currency on a same-currency payout.
+	SourceCurrency *string `json:"source_currency"`
+
+	// Fee charged for this payout, in SourceCurrency.
+	Fee *string `json:"fee"`
+
+	// TotalDebited is the gross amount removed from the balance, in
+	// SourceCurrency. Reconcile against this rather than Amount.
+	TotalDebited *string `json:"total_debited"`
+
+	// FailureReason is set only when Status is "failed".
+	FailureReason *string `json:"failure_reason"`
 
 	// Status is "pending_submission", "pending_collection", "processing",
 	// "manual_review", "successful", "failed", "cancelled", "expired", or
@@ -489,77 +511,158 @@ type Payout struct {
 	UpdatedAt *time.Time `json:"updated_at"`
 }
 
-// CreateWithdrawalRequest is the payload for Payouts.CreateWithdrawal. Either
-// PayoutDestinationID or the inline destination details (AccountNumber and
-// BankCode for banks, and so on) select where the funds go.
+// UnmarshalJSON keeps the legacy WithdrawalID field usable: the API returns
+// only "id", so copy it across for callers written before v1.9.0.
+func (p *Payout) UnmarshalJSON(data []byte) error {
+	type wire Payout
+	var w wire
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	*p = Payout(w)
+	if p.ID != "" && p.WithdrawalID == "" {
+		p.WithdrawalID = p.ID
+	}
+	return nil
+}
+
+// CreateWithdrawalRequest is the payload for Payouts.CreateWithdrawal. The API
+// requires Destination and exactly one of Amount or QuoteID; a cross-currency
+// payout passes QuoteID with no Amount. The legacy fields below are kept for
+// source compatibility but are no longer sent: the API ignores them and
+// requires these six fields instead. Source:
+// https://docs.bachs.io/api-reference/payouts/create-payout
 type CreateWithdrawalRequest struct {
-	// FromCurrency is the currency debited from your balance.
-	FromCurrency string `json:"from_currency"`
+	// Destination is the ID of a usable saved payout destination (pd_...).
+	Destination string `json:"destination"`
 
-	// ToCurrency is the currency the destination receives.
-	ToCurrency string `json:"to_currency"`
+	// PayoutDestinationID is a deprecated alias for Destination. Destination
+	// wins when both are set.
+	PayoutDestinationID string `json:"-"`
 
-	// Amount to withdraw, as a decimal string.
-	Amount string `json:"amount"`
+	// Amount the destination should receive, in the destination's currency.
+	// The fee is charged on top. Omit when QuoteID is set.
+	Amount string `json:"amount,omitempty"`
 
-	// PaymentMethod is the payout method (for example "BANK_TRANSFER").
-	PaymentMethod string `json:"payment_method"`
-
-	// QuoteID locks in the amounts quoted by Payouts.CreateQuote, if any.
+	// QuoteID from Payouts.CreateQuote funds a cross-currency payout; it
+	// fixes both sides, so Amount must be omitted.
 	QuoteID string `json:"quote_id,omitempty"`
 
-	// Reference is your unique identifier for this withdrawal.
-	Reference string `json:"reference"`
-
-	// Email for receipts and status notifications.
-	Email string `json:"email"`
-
-	// PaymentRail, when a specific rail is required, from Misc.ListPaymentRails.
-	PaymentRail string `json:"payment_rail,omitempty"`
-
-	// Metadata is key-value data stored on the withdrawal.
-	Metadata map[string]any `json:"metadata,omitempty"`
-
-	// PayoutDestinationID selects a saved destination to withdraw to.
-	PayoutDestinationID string `json:"payout_destination_id,omitempty"`
-
-	// AccountNumber, with BankCode, names a bank destination inline.
-	AccountNumber string `json:"account_number,omitempty"`
-
-	// BankCode, with AccountNumber, names a bank destination inline.
-	BankCode string `json:"bank_code,omitempty"`
-
-	// PhoneNumber names a mobile-money destination inline.
-	PhoneNumber string `json:"phone_number,omitempty"`
-
-	// WalletAddress names a crypto destination inline.
-	WalletAddress string `json:"wallet_address,omitempty"`
-
-	// Network for a crypto destination (for example "TRC20").
-	Network string `json:"network,omitempty"`
-
-	// Memo is an optional internal note.
-	Memo string `json:"memo,omitempty"`
-
-	// Description is an optional human-readable description.
-	Description string `json:"description,omitempty"`
+	// Reference is your unique ID for the payout (letters, digits, '.', '-'
+	// and '_'; at most 128 characters).
+	Reference string `json:"reference,omitempty"`
 
 	// Narration is a short note for the recipient's bank statement. At most
 	// 100 characters; many banks show only the first few. Verified live: an
 	// over-long value is refused with VALIDATION_ERROR.
 	Narration string `json:"narration,omitempty"`
+
+	// Metadata is key-value data attached to the payout.
+	Metadata map[string]any `json:"metadata,omitempty"`
+
+	// Deprecated fields kept for source compatibility. They are not sent.
+	FromCurrency  string `json:"-"`
+	ToCurrency    string `json:"-"`
+	PaymentMethod string `json:"-"`
+	Email         string `json:"-"`
+	PaymentRail   string `json:"-"`
+	AccountNumber string `json:"-"`
+	BankCode      string `json:"-"`
+	PhoneNumber   string `json:"-"`
+	WalletAddress string `json:"-"`
+	Network       string `json:"-"`
+	Memo          string `json:"-"`
+	Description   string `json:"-"`
 }
 
-// CreateWithdrawalResponse is the result of Payouts.CreateWithdrawal.
+// marshalCreateWithdrawal renders only the fields the payout API reads.
+func (r CreateWithdrawalRequest) marshalCreateWithdrawal() map[string]any {
+	out := map[string]any{}
+	dest := r.Destination
+	if dest == "" {
+		dest = r.PayoutDestinationID
+	}
+	if dest != "" {
+		out["destination"] = dest
+	}
+	if r.Amount != "" {
+		out["amount"] = r.Amount
+	}
+	if r.QuoteID != "" {
+		out["quote_id"] = r.QuoteID
+	}
+	if r.Reference != "" {
+		out["reference"] = r.Reference
+	}
+	if r.Narration != "" {
+		out["narration"] = r.Narration
+	}
+	if r.Metadata != nil {
+		out["metadata"] = r.Metadata
+	}
+	return out
+}
+
+// CreateWithdrawalResponse is the result of Payouts.CreateWithdrawal: the
+// same payout object returned by Get and List. WithdrawalID is a legacy alias
+// for ID, filled in when decoding.
 type CreateWithdrawalResponse struct {
-	// WithdrawalID identifies the created withdrawal.
+	// ID is the payout ID (for example "pay_...").
+	ID string `json:"id"`
+
+	// WithdrawalID is a legacy alias for ID.
 	WithdrawalID string `json:"withdrawal_id"`
 
-	// Status the withdrawal starts in.
+	// Status is "pending", "processing", "completed", or "failed".
 	Status string `json:"status"`
+
+	// Amount is what the destination receives, in Currency.
+	Amount string `json:"amount"`
+
+	// Currency is the destination currency.
+	Currency string `json:"currency"`
+
+	// SourceCurrency is the balance debited; Fee and TotalDebited use it.
+	SourceCurrency *string `json:"source_currency"`
+
+	// Fee charged for this payout, in SourceCurrency.
+	Fee *string `json:"fee"`
+
+	// TotalDebited is the gross amount removed from the balance.
+	TotalDebited *string `json:"total_debited"`
+
+	// Destination is the saved destination ID.
+	Destination *string `json:"destination"`
+
+	// Reference and Narration echo what was sent at creation.
+	Reference *string `json:"reference"`
+	Narration *string `json:"narration"`
+
+	// SessionID is the NIP session ID of a completed Nigerian bank payout.
+	SessionID *string `json:"session_id"`
+
+	// FailureReason is set only on a failed payout.
+	FailureReason *string `json:"failure_reason"`
 
 	// ProviderReference, once assigned by the payout provider.
 	ProviderReference *string `json:"provider_reference"`
+
+	// CreatedAt and CompletedAt are the payout timestamps.
+	CreatedAt   *time.Time `json:"created_at"`
+	CompletedAt *time.Time `json:"completed_at"`
+}
+
+func (r *CreateWithdrawalResponse) UnmarshalJSON(data []byte) error {
+	type wire CreateWithdrawalResponse
+	var w wire
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	*r = CreateWithdrawalResponse(w)
+	if r.ID != "" && r.WithdrawalID == "" {
+		r.WithdrawalID = r.ID
+	}
+	return nil
 }
 
 // CreatePayoutQuoteRequest is the payload for Payouts.CreateQuote.
@@ -725,8 +828,14 @@ func (s *PayoutService) Get(ctx context.Context, withdrawalID string) (*Payout, 
 // processing. Idempotency keys are supported, so retrying a timed-out
 // request cannot double-pay.
 func (s *PayoutService) CreateWithdrawal(ctx context.Context, req CreateWithdrawalRequest, opts ...RequestOption) (*CreateWithdrawalResponse, *ResponseMeta, error) {
+	if req.Destination == "" && req.PayoutDestinationID == "" {
+		return nil, nil, errors.New("bachs: CreateWithdrawal needs Destination (a saved pd_... destination)")
+	}
+	if (req.Amount == "") == (req.QuoteID == "") {
+		return nil, nil, errors.New("bachs: CreateWithdrawal needs exactly one of Amount or QuoteID")
+	}
 	var out CreateWithdrawalResponse
-	meta, err := s.request(ctx, http.MethodPost, "/payouts", req, &out, opts...)
+	meta, err := s.request(ctx, http.MethodPost, "/payouts", req.marshalCreateWithdrawal(), &out, opts...)
 	if err != nil {
 		return nil, meta, err
 	}

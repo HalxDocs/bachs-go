@@ -61,8 +61,18 @@ type WebhookEndpoint struct {
 	// URL events are delivered to.
 	URL string `json:"url"`
 
-	// Enabled is true while the endpoint receives events.
+	// Enabled is true while the endpoint receives events. Send Enabled on
+	// PATCH to stop or resume deliveries without deleting the endpoint.
 	Enabled bool `json:"enabled"`
+
+	// DisabledAt is when the endpoint stopped receiving events, or null while
+	// it is on. Bachs disables endpoints whose deliveries have all failed for
+	// 72 hours.
+	DisabledAt *time.Time `json:"disabled_at"`
+
+	// DisabledReason explains an automatic disable ("consecutive_failures"),
+	// or is null while the endpoint is on or you disabled it yourself.
+	DisabledReason *string `json:"disabled_reason"`
 
 	// EventTypes the endpoint is subscribed to.
 	EventTypes []string `json:"event_types"`
@@ -110,6 +120,11 @@ type UpdateWebhookEndpointRequest struct {
 
 	// EventTypes replaces the subscription list.
 	EventTypes []string `json:"event_types,omitempty"`
+
+	// Enabled turns deliveries off (false) or back on (true). Events sent
+	// while off are not queued; turning an endpoint on clears its failure
+	// history. Source: https://docs.bachs.io/changelog/api (Oct 5, 2026).
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
 // DeleteWebhookEndpointResponse is the result of Webhooks.DeleteEndpoint.

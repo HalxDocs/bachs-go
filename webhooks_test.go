@@ -2,6 +2,7 @@ package bachs
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
@@ -471,5 +472,40 @@ func TestReplayWebhookEvent(t *testing.T) {
 	}
 	if res.AttemptNo != 3 || res.EventType != "collection.failed" {
 		t.Errorf("res = %+v", res)
+	}
+}
+
+func TestWebhookEndpointEnableToggle(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not JSON: %v", err)
+		}
+		if enabled, present := got["enabled"]; !present || enabled != false {
+			t.Errorf("enabled = %v, want false", got["enabled"])
+		}
+		io.WriteString(w, `{
+			"endpoint_id": "whe_1a2b3c4d5e",
+			"name": "Production events",
+			"url": "https://example.com/hooks",
+			"enabled": false,
+			"disabled_at": "2026-10-05T12:00:00Z",
+			"disabled_reason": "consecutive_failures",
+			"event_types": ["collection.succeeded"]
+		}`)
+	})
+
+	ep, _, err := c.Webhooks.UpdateEndpoint(context.Background(), "whe_1a2b3c4d5e", UpdateWebhookEndpointRequest{
+		Enabled: boolPtr(false),
+	})
+	if err != nil {
+		t.Fatalf("UpdateEndpoint returned error: %v", err)
+	}
+	if ep.Enabled || ep.DisabledAt == nil || ep.DisabledAt.IsZero() {
+		t.Errorf("endpoint = %+v", ep)
+	}
+	if ep.DisabledReason == nil || *ep.DisabledReason != "consecutive_failures" {
+		t.Errorf("DisabledReason = %v", ep.DisabledReason)
 	}
 }

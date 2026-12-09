@@ -47,6 +47,11 @@ const (
 	EventTypeAccountUpdated              = "account.updated"
 	EventTypeCapabilityUpdated           = "capability.updated"
 	EventTypeTransferCreated             = "transfer.created"
+	EventTypeAccountTasksRequested       = "account.tasks_requested"
+	EventTypeAppDeauthorized             = "app.deauthorized"
+	EventTypePayoutDestinationApproved   = "payout_destination.approved"
+	EventTypePayoutDestinationRejected   = "payout_destination.rejected"
+	EventTypePaymentMethodSaved          = "payment_method.saved"
 )
 
 // WebhookEndpoint is a URL Bachs delivers events to, together with the set of

@@ -331,3 +331,118 @@ type CustomerSubscriptionData struct {
 	// Metadata attached to the subscription.
 	Metadata map[string]any `json:"metadata"`
 }
+
+// PayoutDestinationEventData is the shared payload of
+// payout_destination.approved and payout_destination.rejected. It tells you
+// when a saved destination becomes usable or is refused, so you need not poll
+// PayoutDestination.IsUsable. Source:
+// https://docs.bachs.io/guides/webhooks/events/payout-destination-approved
+type PayoutDestinationEventData struct {
+	// DestinationID matches the id returned by the payout destination API.
+	DestinationID string `json:"destination_id"`
+	// Type is "bank_account", "mobile_money", or "crypto_wallet".
+	Type string `json:"type"`
+	// Currency of the destination.
+	Currency string `json:"currency"`
+	// Status is "approved" or "rejected".
+	Status string `json:"status"`
+	// StatusReason is the reviewer's note, when there is one.
+	StatusReason *string `json:"status_reason"`
+	// IsUsable reports whether a payout can be sent there now.
+	IsUsable bool `json:"is_usable"`
+	// IsDefault reports whether this is the currency's default destination.
+	IsDefault bool `json:"is_default"`
+	// ReviewedAt is when a person reviewed the destination, or null.
+	ReviewedAt *time.Time `json:"reviewed_at"`
+}
+
+// AppDeauthorizedData is the payload of app.deauthorized, sent to an app's
+// webhook just before a business's connection ends. Source:
+// https://docs.bachs.io/guides/webhooks/events/app-deauthorized
+type AppDeauthorizedData struct {
+	// Object is always "app_authorization".
+	Object string `json:"object"`
+	// ID identifies the connection.
+	ID string `json:"id"`
+	// AccountID is the business that disconnected.
+	AccountID string `json:"account_id"`
+	// AppID is your app's client_id.
+	AppID string `json:"app_id"`
+	// Reason is "merchant", "app", "expired", "deleted", or "suspended".
+	Reason string `json:"reason"`
+}
+
+// AccountTasksRequestedData is the payload of account.tasks_requested, sent
+// when new requirements appear (usually after requesting a capability).
+// Source: https://docs.bachs.io/guides/webhooks/events/account-tasks-requested
+type AccountTasksRequestedData struct {
+	// Account is the account that now owes information.
+	Account string `json:"account"`
+	// TaskIDs identifies the newly created tasks.
+	TaskIDs []string `json:"task_ids"`
+}
+
+// CapabilityUpdatedData is the payload of capability.updated. Only status
+// "active" authorizes an action; read status_details from the capabilities
+// endpoint when a capability is restricted. Source:
+// https://docs.bachs.io/guides/webhooks/events/capability-updated
+type CapabilityUpdatedData struct {
+	// Account is the account whose capability changed.
+	Account string `json:"account"`
+	// Capability is the capability name, for example "payouts".
+	Capability string `json:"capability"`
+	// Status is "active" or "restricted" in this event.
+	Status string `json:"status"`
+	// Requested reports whether the account ever requested it.
+	Requested bool `json:"requested"`
+	// International is only sent on payouts, for payouts abroad.
+	International *bool `json:"international"`
+}
+
+// AccountUpdatedData is the payload of account.updated. An empty Outstanding
+// means nothing is owed, not that a capability is active. Source:
+// https://docs.bachs.io/guides/webhooks/events/account-updated
+type AccountUpdatedData struct {
+	// Account is the account whose requirements or access mode changed.
+	Account string `json:"account"`
+	// Outstanding holds the field keys still due.
+	Outstanding []string `json:"outstanding"`
+	// Dashboard is the account's access mode: none, light, or full.
+	Dashboard string `json:"dashboard"`
+	// DashboardAccess is not_invited, invited, or active.
+	DashboardAccess string `json:"dashboard_access"`
+}
+
+// PaymentMethodSavedEventCustomer is the customer a saved card belongs to.
+type PaymentMethodSavedEventCustomer struct {
+	// CustomerID is the customer's id.
+	CustomerID string `json:"customer_id"`
+	// Email of the customer.
+	Email string `json:"email"`
+	// Name of the customer.
+	Name string `json:"name"`
+}
+
+// PaymentMethodSavedData is the payload of payment_method.saved. Store the
+// PaymentMethodID to charge a specific saved card off-session. Source:
+// https://docs.bachs.io/guides/payments/charge-a-saved-card
+type PaymentMethodSavedData struct {
+	// PaymentMethodID is the pm_ id to pass to a charge.
+	PaymentMethodID string `json:"payment_method_id"`
+	// Customer that owns the card.
+	Customer PaymentMethodSavedEventCustomer `json:"customer"`
+	// Type is "card".
+	Type string `json:"type"`
+	// CardBrand and CardLast4 identify the card to the buyer.
+	CardBrand string `json:"card_brand"`
+	CardLast4 string `json:"card_last4"`
+	// CardExpMonth and CardExpYear are the card's expiry.
+	CardExpMonth int `json:"card_exp_month"`
+	CardExpYear  int `json:"card_exp_year"`
+	// Currency the card was saved in.
+	Currency string `json:"currency"`
+	// IsDefault is true for the card a charge picks when none is named.
+	IsDefault bool `json:"is_default"`
+	// CreatedAt is when the card was saved.
+	CreatedAt time.Time `json:"created_at"`
+}

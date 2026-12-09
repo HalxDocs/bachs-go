@@ -221,3 +221,105 @@ func TestRefundEventData(t *testing.T) {
 		t.Errorf("Reason = %v", data.Reason)
 	}
 }
+
+// TestNewTypedPayloads decodes the documented payloads for the newer
+// Connect, payout-destination and saved-card events.
+func TestNewTypedPayloads(t *testing.T) {
+	t.Run("payout destination", func(t *testing.T) {
+		var e Event
+		if err := json.Unmarshal([]byte(`{"type":"payout_destination.approved","data":{
+			"destination_id":"pd_bV1EnClbYCX7AfUC","type":"bank_account","currency":"NGN",
+			"status":"approved","status_reason":null,"is_usable":true,"is_default":true,
+			"reviewed_at":"2026-11-10T09:14:03.100000+00:00"}}`), &e); err != nil {
+			t.Fatal(err)
+		}
+		var d PayoutDestinationEventData
+		if err := e.DataAs(&d); err != nil {
+			t.Fatal(err)
+		}
+		if d.DestinationID != "pd_bV1EnClbYCX7AfUC" || !d.IsUsable || !d.IsDefault || d.ReviewedAt == nil {
+			t.Errorf("data = %+v", d)
+		}
+	})
+
+	t.Run("app deauthorized", func(t *testing.T) {
+		var e Event
+		if err := json.Unmarshal([]byte(`{"type":"app.deauthorized","data":{
+			"object":"app_authorization","id":"cag_1","account_id":"acct_1",
+			"app_id":"app_1","reason":"merchant"}}`), &e); err != nil {
+			t.Fatal(err)
+		}
+		var d AppDeauthorizedData
+		if err := e.DataAs(&d); err != nil {
+			t.Fatal(err)
+		}
+		if d.Object != "app_authorization" || d.Reason != "merchant" || d.AccountID != "acct_1" {
+			t.Errorf("data = %+v", d)
+		}
+	})
+
+	t.Run("tasks requested", func(t *testing.T) {
+		var e Event
+		if err := json.Unmarshal([]byte(`{"type":"account.tasks_requested","data":{
+			"account":"acct_1","task_ids":["task_1","task_2"]}}`), &e); err != nil {
+			t.Fatal(err)
+		}
+		var d AccountTasksRequestedData
+		if err := e.DataAs(&d); err != nil {
+			t.Fatal(err)
+		}
+		if len(d.TaskIDs) != 2 || d.Account != "acct_1" {
+			t.Errorf("data = %+v", d)
+		}
+	})
+
+	t.Run("capability updated", func(t *testing.T) {
+		var e Event
+		if err := json.Unmarshal([]byte(`{"type":"capability.updated","data":{
+			"account":"acct_1","capability":"payouts","status":"active",
+			"requested":true,"international":true}}`), &e); err != nil {
+			t.Fatal(err)
+		}
+		var d CapabilityUpdatedData
+		if err := e.DataAs(&d); err != nil {
+			t.Fatal(err)
+		}
+		if d.International == nil || !*d.International || d.Status != "active" {
+			t.Errorf("data = %+v", d)
+		}
+	})
+
+	t.Run("account updated", func(t *testing.T) {
+		var e Event
+		if err := json.Unmarshal([]byte(`{"type":"account.updated","data":{
+			"account":"acct_1","outstanding":[],"dashboard":"light",
+			"dashboard_access":"not_invited"}}`), &e); err != nil {
+			t.Fatal(err)
+		}
+		var d AccountUpdatedData
+		if err := e.DataAs(&d); err != nil {
+			t.Fatal(err)
+		}
+		if len(d.Outstanding) != 0 || d.Dashboard != "light" || d.DashboardAccess != "not_invited" {
+			t.Errorf("data = %+v", d)
+		}
+	})
+
+	t.Run("payment method saved", func(t *testing.T) {
+		var e Event
+		if err := json.Unmarshal([]byte(`{"type":"payment_method.saved","data":{
+			"payment_method_id":"pm_1","customer":{"customer_id":"cust_1","email":"a@b.com","name":"Ada"},
+			"type":"card","card_brand":"visa","card_last4":"4242","card_exp_month":12,
+			"card_exp_year":2034,"currency":"USD","is_default":true,
+			"created_at":"2026-04-27T12:04:00Z"}}`), &e); err != nil {
+			t.Fatal(err)
+		}
+		var d PaymentMethodSavedData
+		if err := e.DataAs(&d); err != nil {
+			t.Fatal(err)
+		}
+		if d.PaymentMethodID != "pm_1" || d.CardLast4 != "4242" || d.Customer.CustomerID != "cust_1" || d.CreatedAt.IsZero() {
+			t.Errorf("data = %+v", d)
+		}
+	})
+}

@@ -142,3 +142,55 @@ func apiErrorFromResponse(resp *http.Response) error {
 	apiErr.Errors = wire.Errors
 	return apiErr
 }
+
+// Newer error codes for Connect, payouts, subscriptions and virtual accounts.
+// Source: https://docs.bachs.io/api-reference/error-reference
+const (
+	// Connect account and capability changes.
+	ErrCodeAccountWriteInProgress            = "account_write_in_progress"
+	ErrCodeInvalidConfiguration              = "invalid_configuration"
+	ErrCodeCapabilityConfigurationMismatch   = "capability_configuration_mismatch"
+	ErrCodeCapabilityActive                  = "capability_active"
+	ErrCodeCapabilityDisabled                = "capability_disabled"
+	ErrCodeCapabilityOptionNotSupported      = "capability_option_not_supported"
+	ErrCodeCapabilityOptionPlatformOnly      = "capability_option_platform_only"
+	ErrCodeCapabilityUnrequestUnsupported    = "capability_unrequest_unsupported"
+	ErrCodeAccountHasClosureBlockers         = "ACCOUNT_HAS_CLOSURE_BLOCKERS"
+	ErrCodeAccountNameConfirmationMismatch   = "ACCOUNT_NAME_CONFIRMATION_MISMATCH"
+	ErrCodeConnectedAccountLivenessNotNeeded = "CONNECTED_ACCOUNT_LIVENESS_NOT_NEEDED"
+
+	// Dashboard access.
+	ErrCodeInvalidDashboardMode         = "invalid_dashboard_mode"
+	ErrCodeUnknownDashboardFeature      = "unknown_dashboard_feature"
+	ErrCodeInvalidDashboardFeatureValue = "invalid_dashboard_feature_value"
+	ErrCodeDashboardCannotBeLowered     = "dashboard_cannot_be_lowered"
+	ErrCodeDashboardPlatformOnly        = "dashboard_platform_only"
+	ErrCodeLoginLinksNeedLight          = "login_links_need_light"
+	ErrCodeDashboardInviteNeedsFull     = "dashboard_invite_needs_full"
+	ErrCodeDashboardInviteNeedsEmail    = "dashboard_invite_needs_email"
+	ErrCodeDashboardAccessAlreadyActive = "dashboard_access_already_active"
+	ErrCodeDashboardInviteConflict      = "dashboard_invite_conflict"
+	ErrCodeLoginEmailIsPlatformMember   = "login_email_is_platform_member"
+
+	// Payouts abroad and destinations.
+	ErrCodeInternationalPayoutsNotEnabled = "INTERNATIONAL_PAYOUTS_NOT_ENABLED"
+	ErrCodePayoutRecipientIncomplete      = "PAYOUT_RECIPIENT_INCOMPLETE"
+	ErrCodeDestinationPendingReview       = "DESTINATION_PENDING_REVIEW"
+	ErrCodeDestinationRejected            = "DESTINATION_REJECTED"
+	ErrCodeDestinationTypeRequired        = "DESTINATION_TYPE_REQUIRED"
+	ErrCodeQuoteExpired                   = "QUOTE_EXPIRED"
+	ErrCodeQuoteRequired                  = "QUOTE_REQUIRED"
+	ErrCodeAmountNotAllowedWithQuote      = "AMOUNT_NOT_ALLOWED_WITH_QUOTE"
+	ErrCodeWithdrawalLimitExceeded        = "WITHDRAWAL_LIMIT_EXCEEDED"
+	ErrCodeDailyWithdrawalLimitExceeded   = "DAILY_WITHDRAWAL_LIMIT_EXCEEDED"
+
+	// Subscription changes and virtual accounts.
+	ErrCodeSubscriptionChangeInProgress       = "SUBSCRIPTION_CHANGE_IN_PROGRESS"
+	ErrCodeSubscriptionChangeAlreadyPending   = "SUBSCRIPTION_CHANGE_ALREADY_PENDING"
+	ErrCodeSubscriptionTrialEndsInPaidPeriod  = "SUBSCRIPTION_TRIAL_ENDS_IN_PAID_PERIOD"
+	ErrCodeSubscriptionPlanIntervalMismatch   = "SUBSCRIPTION_PLAN_INTERVAL_MISMATCH"
+	ErrCodeSubscriptionItemRequired           = "SUBSCRIPTION_ITEM_REQUIRED"
+	ErrCodeVirtualAccountRefused              = "VIRTUAL_ACCOUNT_REFUSED"
+	ErrCodeVirtualAccountBankUnavailable      = "VIRTUAL_ACCOUNT_BANK_UNAVAILABLE"
+	ErrCodeVirtualAccountCurrencyNotSupported = "VIRTUAL_ACCOUNT_CURRENCY_NOT_SUPPORTED"
+)

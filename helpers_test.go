@@ -5,3 +5,8 @@ package bachs
 func stringPtr(s string) *string {
 	return &s
 }
+
+// boolPtr returns a pointer to b, for optional boolean request fields.
+func boolPtr(b bool) *bool {
+	return &b
+}

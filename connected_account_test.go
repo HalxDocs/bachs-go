@@ -391,3 +391,134 @@ func TestConnectedAccountUpdateAccount(t *testing.T) {
 		t.Errorf("Name = %v", acct.Name)
 	}
 }
+
+func TestConnectedAccountDashboardFields(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{
+			"id": "acct_3Wq8ZfT1yHnJ5sVe",
+			"dashboard": "light",
+			"dashboard_access": "not_invited",
+			"dashboard_features": {
+				"view_payments": true,
+				"payout_schedule": true,
+				"manual_payouts": false,
+				"change_payout_destination": false,
+				"refunds": false
+			},
+			"liveness_owed": true
+		}`)
+	})
+
+	acct, _, err := c.ConnectedAccounts.Get(context.Background(), "acct_3Wq8ZfT1yHnJ5sVe")
+	if err != nil {
+		t.Fatalf("Get returned error: %v", err)
+	}
+	if acct.Dashboard != AccountDashboardLight || acct.DashboardAccess != "not_invited" {
+		t.Errorf("dashboard/access = %q/%q", acct.Dashboard, acct.DashboardAccess)
+	}
+	if acct.DashboardFeatures == nil || !acct.DashboardFeatures.ViewPayments ||
+		acct.DashboardFeatures.PayoutSchedule == nil || !*acct.DashboardFeatures.PayoutSchedule ||
+		acct.DashboardFeatures.Refunds == nil || *acct.DashboardFeatures.Refunds {
+		t.Errorf("dashboard features = %+v", acct.DashboardFeatures)
+	}
+	if !acct.LivenessOwed {
+		t.Error("LivenessOwed = false, want true")
+	}
+}
+
+func TestUpdateAccountDashboard(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not JSON: %v", err)
+		}
+		if got["dashboard"] != AccountDashboardLight {
+			t.Errorf("dashboard = %v", got["dashboard"])
+		}
+		features, ok := got["dashboard_features"].(map[string]any)
+		if !ok || features["payout_schedule"] != true {
+			t.Errorf("dashboard_features = %v", got["dashboard_features"])
+		}
+		if _, present := features["view_payments"]; present {
+			t.Errorf("view_payments must not be sent: %s", body)
+		}
+		io.WriteString(w, connectedAccountExample)
+	})
+
+	_, _, err := c.ConnectedAccounts.UpdateAccount(context.Background(), "acct_3Wq8ZfT1yHnJ5sVe", UpdateAccountRequest{
+		Dashboard: stringPtr(AccountDashboardLight),
+		DashboardFeatures: &DashboardFeatures{
+			PayoutSchedule: boolPtr(true),
+		},
+	})
+	if err != nil {
+		t.Fatalf("UpdateAccount returned error: %v", err)
+	}
+}
+
+func TestCreateAccountLinkPayoutDestination(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not JSON: %v", err)
+		}
+		if got["type"] != AccountLinkPayoutDestination {
+			t.Errorf("type = %v, want payout_destination", got["type"])
+		}
+		io.WriteString(w, `{"id":"alnk_1","object":"connected_account_link","type":"payout_destination","url":"https://connect.bachs.io/setup/x"}`)
+	})
+
+	link, _, err := c.ConnectedAccounts.CreateAccountLink(context.Background(), "acct_3Wq8ZfT1yHnJ5sVe", CreateAccountLinkRequest{
+		Type:       AccountLinkPayoutDestination,
+		RefreshURL: "https://example.com/refresh",
+		ReturnURL:  "https://example.com/done",
+	})
+	if err != nil {
+		t.Fatalf("CreateAccountLink returned error: %v", err)
+	}
+	if link.Type != AccountLinkPayoutDestination {
+		t.Errorf("link type = %q", link.Type)
+	}
+}
+
+func TestCreateLoginLink(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		if r.URL.Path != "/v1/accounts/acct_3Wq8ZfT1yHnJ5sVe/login_links" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		io.WriteString(w, `{"url":"https://connect.bachs.io/login/ll_1","expires_at":"2026-11-20T10:05:00Z"}`)
+	})
+
+	link, _, err := c.ConnectedAccounts.CreateLoginLink(context.Background(), "acct_3Wq8ZfT1yHnJ5sVe")
+	if err != nil {
+		t.Fatalf("CreateLoginLink returned error: %v", err)
+	}
+	if link.URL == "" || link.ExpiresAt.IsZero() {
+		t.Errorf("link = %+v", link)
+	}
+}
+
+func TestSendDashboardInvite(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		if r.URL.Path != "/v1/accounts/acct_3Wq8ZfT1yHnJ5sVe/dashboard_invite" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		io.WriteString(w, `{"dashboard":"full","dashboard_access":"invited"}`)
+	})
+
+	invite, _, err := c.ConnectedAccounts.SendDashboardInvite(context.Background(), "acct_3Wq8ZfT1yHnJ5sVe")
+	if err != nil {
+		t.Fatalf("SendDashboardInvite returned error: %v", err)
+	}
+	if invite.Dashboard != AccountDashboardFull || invite.DashboardAccess != "invited" {
+		t.Errorf("invite = %+v", invite)
+	}
+}

@@ -21,6 +21,24 @@ type ConnectedAccountService struct {
 	service
 }
 
+// Connected-account access modes. Set Dashboard on create or update to let
+// the person behind an account log in; modes can only be raised.
+// Source: https://docs.bachs.io/connect/seller-dashboard
+const (
+	AccountDashboardNone  = "none"
+	AccountDashboardLight = "light"
+	AccountDashboardFull  = "full"
+)
+
+// Account link types accepted by CreateAccountLink. Source:
+// https://docs.bachs.io/connect/guides/hosted-onboarding
+const (
+	AccountLinkOnboarding        = "onboarding"
+	AccountLinkUpdate            = "update"
+	AccountLinkLiveness          = "liveness"
+	AccountLinkPayoutDestination = "payout_destination"
+)
+
 // ConnectedAccount is a financial identity you created under your platform: a
 // seller or contractor with its own balance, capabilities, and onboarding
 // state. Populated fully by Create, Get, and RequestCapabilities; List items
@@ -95,6 +113,21 @@ type ConnectedAccount struct {
 	// single-account reads only; null on list items.
 	Requirements *AccountRequirements `json:"requirements"`
 
+	// Dashboard is the account's access mode: none, light, or full.
+	Dashboard string `json:"dashboard"`
+
+	// DashboardFeatures lists what the person behind the account may change.
+	// All switches read false when Dashboard is none.
+	DashboardFeatures *DashboardFeatures `json:"dashboard_features"`
+
+	// DashboardAccess is not_invited, invited (a full invite is pending), or
+	// active (the person has logged in at least once).
+	DashboardAccess string `json:"dashboard_access"`
+
+	// LivenessOwed is true when the account still needs the selfie video
+	// check. Send an AccountLinkLiveness link when it is.
+	LivenessOwed bool `json:"liveness_owed"`
+
 	// FieldsNeedingResubmission counts fields with a standing rejection.
 	// Returned on list items only.
 	FieldsNeedingResubmission *int `json:"fields_needing_resubmission"`
@@ -118,6 +151,23 @@ type ConnectedAccount struct {
 	// Controller is the fee arrangement for a connected account; null on
 	// organizations that are not connected accounts.
 	Controller *ControllerResponse `json:"controller"`
+}
+
+// DashboardFeatures controls what a person behind a connected account may
+// change from their dashboard. Only the platform can set these; an account in
+// none mode reads every switch as false. Source:
+// https://docs.bachs.io/connect/seller-dashboard
+type DashboardFeatures struct {
+	// ViewPayments is always on in light and full mode and cannot be sent.
+	ViewPayments bool `json:"view_payments,omitempty"`
+	// PayoutSchedule lets them change how often they are paid out.
+	PayoutSchedule *bool `json:"payout_schedule,omitempty"`
+	// ManualPayouts lets them withdraw by hand.
+	ManualPayouts *bool `json:"manual_payouts,omitempty"`
+	// ChangePayoutDestination lets them change where they are paid.
+	ChangePayoutDestination *bool `json:"change_payout_destination,omitempty"`
+	// Refunds lets them refund their own payments.
+	Refunds *bool `json:"refunds,omitempty"`
 }
 
 // CapabilityStatus is the state of one capability on a connected account.
@@ -316,6 +366,15 @@ type CreateConnectedAccountRequest struct {
 	// Responsibilities fixes who absorbs processing fees on the account's
 	// own charges. Defaults to the account absorbing them.
 	Responsibilities *ResponsibilitiesConfig `json:"responsibilities,omitempty"`
+
+	// Dashboard raises the account's access mode: AccountDashboardNone,
+	// AccountDashboardLight, or AccountDashboardFull. Modes can only be
+	// raised, never lowered.
+	Dashboard *string `json:"dashboard,omitempty"`
+
+	// DashboardFeatures sets which dashboard switches the person may use.
+	// Send only the switches you want to change.
+	DashboardFeatures *DashboardFeatures `json:"dashboard_features,omitempty"`
 }
 
 // CapabilityRequest requests one capability for a connected account.
@@ -339,9 +398,9 @@ type UpdateConnectedAccountRequest struct {
 // ConnectedAccounts.CreateAccountLink. Source:
 // https://docs.bachs.io/api-reference/connected-accounts/create-an-account-link
 type CreateAccountLinkRequest struct {
-	// Type is what the account holder is being sent to do: "onboarding" to
-	// collect everything the account owes for the first time, or "update" for
-	// a later change.
+	// Type is what the account holder is being sent to do: AccountLinkOnboarding,
+	// AccountLinkUpdate, AccountLinkLiveness (the selfie video check only), or
+	// AccountLinkPayoutDestination (where they are paid, and nothing else).
 	Type string `json:"type"`
 
 	// RefreshURL is where the account holder is sent when the link is no
@@ -372,7 +431,8 @@ type AccountLink struct {
 	// Account is the connected account this link onboards.
 	Account string `json:"account"`
 
-	// Type echoes the type sent: "onboarding" or "update".
+	// Type echoes the type sent: onboarding, update, liveness, or
+	// payout_destination.
 	Type string `json:"type"`
 
 	// Created is when the link was issued, ISO 8601 in UTC.
@@ -457,8 +517,8 @@ func (s *ConnectedAccountService) List(ctx context.Context, params ListParams) (
 // account using the same configuration shape as creation: naming a persona
 // as a key applies it if the account does not already have it. In sandbox
 // the requested capabilities are granted active immediately; in live they
-// land restricted for review. Capabilities cannot be revoked through the
-// API.
+// land restricted for review. A capability that has not gone live can be
+// withdrawn by sending Requested: false.
 func (s *ConnectedAccountService) RequestCapabilities(ctx context.Context, connectedAccountID string, req UpdateConnectedAccountRequest) (*ConnectedAccount, *ResponseMeta, error) {
 	var out ConnectedAccount
 	meta, err := s.request(ctx, http.MethodPost, "/accounts/"+url.PathEscape(connectedAccountID), req, &out)
@@ -496,6 +556,12 @@ type UpdateAccountRequest struct {
 	// requests in the same call are applied before Fields is validated, so
 	// a rejection does not undo them.
 	Fields map[string]any `json:"fields,omitempty"`
+
+	// Dashboard raises the account's access mode. It cannot be lowered.
+	Dashboard *string `json:"dashboard,omitempty"`
+
+	// DashboardFeatures changes only the switches you send.
+	DashboardFeatures *DashboardFeatures `json:"dashboard_features,omitempty"`
 }
 
 // UpdateAccount changes a connected account: contact details, capability
@@ -530,6 +596,50 @@ func (s *ConnectedAccountService) CreateAccountLink(ctx context.Context, connect
 func (s *ConnectedAccountService) ListCapabilities(ctx context.Context, connectedAccountID string) (*ConnectedAccountCapabilities, *ResponseMeta, error) {
 	var out ConnectedAccountCapabilities
 	meta, err := s.request(ctx, http.MethodGet, "/accounts/"+url.PathEscape(connectedAccountID)+"/capabilities", nil, &out)
+	if err != nil {
+		return nil, meta, err
+	}
+	return &out, meta, nil
+}
+
+// LoginLink is a single-use link that opens a light account's dashboard. It
+// lasts five minutes, so create it when the person taps a button; do not
+// email it or save it. Source: https://docs.bachs.io/connect/seller-dashboard
+type LoginLink struct {
+	// URL is where to send the account holder.
+	URL string `json:"url"`
+
+	// ExpiresAt is when the link stops working.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// CreateLoginLink mints a single-use login link for an account in light mode.
+// Other modes are refused with login_links_need_light.
+func (s *ConnectedAccountService) CreateLoginLink(ctx context.Context, connectedAccountID string, opts ...RequestOption) (*LoginLink, *ResponseMeta, error) {
+	var out LoginLink
+	meta, err := s.request(ctx, http.MethodPost, "/accounts/"+url.PathEscape(connectedAccountID)+"/login_links", nil, &out, opts...)
+	if err != nil {
+		return nil, meta, err
+	}
+	return &out, meta, nil
+}
+
+// DashboardInvite is the result of SendDashboardInvite. Source:
+// https://docs.bachs.io/connect/seller-dashboard
+type DashboardInvite struct {
+	// Dashboard is the account's access mode, always full here.
+	Dashboard string `json:"dashboard"`
+
+	// DashboardAccess is invited until the person accepts the invite.
+	DashboardAccess string `json:"dashboard_access"`
+}
+
+// SendDashboardInvite resends the full-dashboard invite to an account's
+// contact email. No invite is sent in sandbox. Accounts not in full mode are
+// refused with dashboard_invite_needs_full.
+func (s *ConnectedAccountService) SendDashboardInvite(ctx context.Context, connectedAccountID string, opts ...RequestOption) (*DashboardInvite, *ResponseMeta, error) {
+	var out DashboardInvite
+	meta, err := s.request(ctx, http.MethodPost, "/accounts/"+url.PathEscape(connectedAccountID)+"/dashboard_invite", nil, &out, opts...)
 	if err != nil {
 		return nil, meta, err
 	}

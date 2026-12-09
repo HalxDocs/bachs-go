@@ -55,6 +55,8 @@ type VirtualAccount struct {
 // Banks that can hold a virtual account number, for
 // CreateVirtualAccountRequest.BankCode. Source:
 // https://docs.bachs.io/guides/virtual-accounts/overview#choose-the-bank
+// Globus ("103") is still accepted live even though the current guide table
+// lists only the other two; verified against the sandbox on 2026-12-08.
 const (
 	VirtualAccountBankGlobus  = "103"
 	VirtualAccountBankNombank = "090645"

@@ -34,8 +34,9 @@ import "github.com/HalxDocs/bachs-go"
 - **Webhook verification** — a standalone `webhook` package with
   HMAC-SHA256 signature checking, constant-time comparison, and timestamp
   tolerance, with no HTTP dependency. `CollectionSucceededData`,
-  `CustomerSubscriptionData`, and `RefundEventData` decode event payloads
-  into typed structs via `Event.DataAs`.
+  `CustomerSubscriptionData`, `RefundEventData`, and the Connect,
+  payout-destination and saved-card payloads decode events into typed
+  structs via `Event.DataAs`.
 - **Offline API reference** — `scripts/gen-docs.sh` renders a static,
   pkg.go.dev-style reference site from the doc comments.
 

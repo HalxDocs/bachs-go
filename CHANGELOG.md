@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [v1.8.0] - 2026-12-09
+
+### Added
+
+- Connected-account dashboards: `Dashboard`, `DashboardFeatures`,
+  `DashboardAccess` and `LivenessOwed` on the account object, dashboard
+  settings on create/update, `CreateLoginLink` and `SendDashboardInvite`,
+  and the `liveness` / `payout_destination` account-link types.
+- International payouts: `CapabilityRequest.International`, plus
+  `International` and `GoesLiveAutomatically` on capability reads.
+  Withdrawing a capability with `Requested: false` is now documented.
+- Account lifecycle: `GetClosureCheck` and `Delete` (soft removal).
+- Webhook endpoints can be enabled/disabled with `UpdateWebhookEndpointRequest.Enabled`,
+  and expose `DisabledAt` / `DisabledReason`.
+- Event constants and typed payloads for `account.tasks_requested`,
+  `app.deauthorized`, `payout_destination.approved` / `.rejected`,
+  `payment_method.saved`, `capability.updated` and `account.updated`.
+- Card details, including the stable `fingerprint`, on payments and
+  `collection.succeeded`.
+- Seat counts: `Subscription.Seats`, `SubscriptionItem.Seats`,
+  `UpdateSubscriptionRequest.Seats` / `SubscriptionItemID`, and seats on
+  subscription webhook payloads.
+- Bank routing fields (`RoutingNumber`, `SortCode`) on payout destination
+  create/update, and documented error codes for the newer API features.
+
 ## [v1.7.0] - 2026-12-08
 
 ### Fixed

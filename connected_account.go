@@ -669,3 +669,73 @@ func (s *ConnectedAccountService) SendDashboardInvite(ctx context.Context, conne
 	}
 	return &out, meta, nil
 }
+
+// ClosureCheck is a preview of whether an account can be removed. Source:
+// https://docs.bachs.io/connect/guides/remove-an-account
+type ClosureCheck struct {
+	// OrganizationID is the account checked.
+	OrganizationID string `json:"organization_id"`
+
+	// CanClose is true when the account has no balances or obligations left.
+	CanClose bool `json:"can_close"`
+
+	// ClosedAt is set once the account has been removed; null while open.
+	ClosedAt *time.Time `json:"closed_at"`
+
+	// Blockers lists the obligations that must be cleared before removal.
+	Blockers []string `json:"blockers"`
+}
+
+// GetClosureCheck previews account removal. The check does not reserve the
+// account; Delete rechecks the same conditions.
+func (s *ConnectedAccountService) GetClosureCheck(ctx context.Context, connectedAccountID string, opts ...RequestOption) (*ClosureCheck, *ResponseMeta, error) {
+	var out ClosureCheck
+	meta, err := s.request(ctx, http.MethodGet, "/accounts/"+url.PathEscape(connectedAccountID)+"/closure-check", nil, &out, opts...)
+	if err != nil {
+		return nil, meta, err
+	}
+	return &out, meta, nil
+}
+
+// DeleteConnectedAccountRequest is the optional confirmation body for
+// ConnectedAccounts.Delete. Use the exact account name, or the account ID if
+// it has no name.
+type DeleteConnectedAccountRequest struct {
+	// ConfirmName must match the account's name exactly.
+	ConfirmName string `json:"confirm_name,omitempty"`
+
+	// Reason is stored on the closed account.
+	Reason string `json:"reason,omitempty"`
+}
+
+// DeleteConnectedAccountResponse confirms a soft deletion. Past payments,
+// payouts and other financial records remain stored.
+type DeleteConnectedAccountResponse struct {
+	// OrganizationID is the account that was closed.
+	OrganizationID string `json:"organization_id"`
+
+	// ClosedAt is when the account was closed.
+	ClosedAt time.Time `json:"closed_at"`
+
+	// Reason echoes the reason supplied at deletion.
+	Reason string `json:"reason"`
+
+	// ConfirmationEmailSent reports whether a confirmation email was sent.
+	ConfirmationEmailSent bool `json:"confirmation_email_sent"`
+
+	// PersonalDataErasureScheduled is false: removal never schedules erasure.
+	PersonalDataErasureScheduled bool `json:"personal_data_erasure_scheduled"`
+}
+
+// Delete closes a platform-owned account after its balances and obligations
+// clear. It is a soft deletion: access and new activity stop, records remain.
+// Repeating the same request after a lost response returns the original
+// closure. Source: https://docs.bachs.io/connect/guides/remove-an-account
+func (s *ConnectedAccountService) Delete(ctx context.Context, connectedAccountID string, req DeleteConnectedAccountRequest, opts ...RequestOption) (*DeleteConnectedAccountResponse, *ResponseMeta, error) {
+	var out DeleteConnectedAccountResponse
+	meta, err := s.request(ctx, http.MethodDelete, "/accounts/"+url.PathEscape(connectedAccountID), req, &out, opts...)
+	if err != nil {
+		return nil, meta, err
+	}
+	return &out, meta, nil
+}

@@ -571,3 +571,57 @@ func TestRequestCapabilitiesInternational(t *testing.T) {
 		t.Fatalf("RequestCapabilities returned error: %v", err)
 	}
 }
+
+func TestGetClosureCheck(t *testing.T) {
+	c := accountServer(t, http.MethodGet, "/v1/accounts/acct_1/closure-check", `{
+		"organization_id": "acct_1",
+		"can_close": true,
+		"closed_at": null,
+		"blockers": []
+	}`)
+
+	check, _, err := c.ConnectedAccounts.GetClosureCheck(context.Background(), "acct_1")
+	if err != nil {
+		t.Fatalf("GetClosureCheck returned error: %v", err)
+	}
+	if !check.CanClose || check.OrganizationID != "acct_1" || check.ClosedAt != nil {
+		t.Errorf("check = %+v", check)
+	}
+}
+
+func TestDeleteConnectedAccount(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete {
+			t.Errorf("method = %s, want DELETE", r.Method)
+		}
+		if r.URL.Path != "/v1/accounts/acct_1" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not JSON: %v", err)
+		}
+		if got["confirm_name"] != "Ada Stores" {
+			t.Errorf("confirm_name = %v", got["confirm_name"])
+		}
+		io.WriteString(w, `{
+			"organization_id": "acct_1",
+			"closed_at": "2026-11-23T18:00:00.000Z",
+			"reason": "No longer used",
+			"confirmation_email_sent": true,
+			"personal_data_erasure_scheduled": false
+		}`)
+	})
+
+	res, _, err := c.ConnectedAccounts.Delete(context.Background(), "acct_1", DeleteConnectedAccountRequest{
+		ConfirmName: "Ada Stores",
+		Reason:      "No longer used",
+	})
+	if err != nil {
+		t.Fatalf("Delete returned error: %v", err)
+	}
+	if res.OrganizationID != "acct_1" || res.ClosedAt.IsZero() || !res.ConfirmationEmailSent {
+		t.Errorf("res = %+v", res)
+	}
+}

@@ -6,6 +6,13 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [v1.9.0] - 2026-12-09
 
+### Links
+
+- Release: https://github.com/HalxDocs/bachs-go/releases/tag/v1.9.0
+- Compare: https://github.com/HalxDocs/bachs-go/compare/v1.8.0...v1.9.0
+- X post: [X_POST.md](X_POST.md) <!-- swap in the live X post URL once published -->
+- Install: `go get github.com/HalxDocs/bachs-go@v1.9.0`
+
 ### Fixed
 
 - `CreateWithdrawal` now sends the fields `POST /v1/payouts` actually reads

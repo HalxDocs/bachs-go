@@ -522,3 +522,52 @@ func TestSendDashboardInvite(t *testing.T) {
 		t.Errorf("invite = %+v", invite)
 	}
 }
+
+func TestCapabilityInternationalFields(t *testing.T) {
+	c := accountServer(t, http.MethodGet, "/v1/accounts/acct_1/capabilities", `{
+		"items": [{
+			"name": "payouts",
+			"status": "active",
+			"requested": true,
+			"international": true,
+			"goes_live_automatically": true,
+			"status_details": null
+		}]
+	}`)
+
+	caps, _, err := c.ConnectedAccounts.ListCapabilities(context.Background(), "acct_1")
+	if err != nil {
+		t.Fatalf("ListCapabilities returned error: %v", err)
+	}
+	got := caps.Items[0]
+	if !got.International || !got.GoesLiveAutomatically {
+		t.Errorf("capability = %+v, want international and automatic activation", got)
+	}
+}
+
+func TestRequestCapabilitiesInternational(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not JSON: %v", err)
+		}
+		recipient := got["configuration"].(map[string]any)["recipient"].(map[string]any)
+		payouts := recipient["capabilities"].(map[string]any)["payouts"].(map[string]any)
+		if payouts["international"] != true {
+			t.Errorf("payouts = %v, want international=true", payouts)
+		}
+		io.WriteString(w, connectedAccountExample)
+	})
+
+	_, _, err := c.ConnectedAccounts.RequestCapabilities(context.Background(), "acct_1", UpdateConnectedAccountRequest{
+		Configuration: map[string]PersonaConfig{
+			"recipient": {Capabilities: map[string]CapabilityRequest{
+				"payouts": {Requested: true, International: boolPtr(true)},
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RequestCapabilities returned error: %v", err)
+	}
+}

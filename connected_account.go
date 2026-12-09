@@ -179,6 +179,14 @@ type CapabilityStatus struct {
 	// Requested reports whether the account ever requested this capability.
 	Requested bool `json:"requested"`
 
+	// International is true when payouts can be sent to mobile money or to
+	// banks outside Nigeria. Only the payouts capability carries it.
+	International bool `json:"international"`
+
+	// GoesLiveAutomatically says whether the capability switches on by
+	// itself once its checks pass, or waits for our team to review it.
+	GoesLiveAutomatically bool `json:"goes_live_automatically"`
+
 	// StatusDetails explains why the capability is not active; null when it is
 	// active.
 	StatusDetails []CapabilityStatusDetail `json:"status_details"`
@@ -379,8 +387,16 @@ type CreateConnectedAccountRequest struct {
 
 // CapabilityRequest requests one capability for a connected account.
 type CapabilityRequest struct {
-	// Requested is true to request the capability.
+	// Requested is true to request the capability, or false to withdraw one
+	// that has not gone live yet. Live capabilities return capability_active.
 	Requested bool `json:"requested"`
+
+	// International, on payouts only, lets the account be paid out to mobile
+	// money or to banks outside Nigeria. Sending it on another capability is
+	// refused with capability_option_not_supported; only the platform can set
+	// it. Leave it out to leave the current setting unchanged. Source:
+	// https://docs.bachs.io/connect/capabilities#international-payouts
+	International *bool `json:"international,omitempty"`
 }
 
 // UpdateConnectedAccountRequest is the payload for
@@ -470,6 +486,14 @@ type ConnectedAccountCapability struct {
 
 	// Requested reports whether the account ever requested this capability.
 	Requested bool `json:"requested"`
+
+	// International is true on payouts when the account can be paid out to
+	// mobile money or to banks outside Nigeria.
+	International bool `json:"international"`
+
+	// GoesLiveAutomatically says whether the capability switches on by itself
+	// once its checks pass.
+	GoesLiveAutomatically bool `json:"goes_live_automatically"`
 
 	// StatusDetails explain why the capability is not active; null when it is
 	// active.

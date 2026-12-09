@@ -575,17 +575,24 @@ func TestRequestCapabilitiesInternational(t *testing.T) {
 func TestGetClosureCheck(t *testing.T) {
 	c := accountServer(t, http.MethodGet, "/v1/accounts/acct_1/closure-check", `{
 		"organization_id": "acct_1",
-		"can_close": true,
+		"can_close": false,
 		"closed_at": null,
-		"blockers": []
+		"blockers": [
+			{"kind": "withdrawal_in_progress", "detail": "1 withdrawal not finished yet."},
+			{"kind": "available_balance", "detail": "Balance must be zero."}
+		]
 	}`)
 
 	check, _, err := c.ConnectedAccounts.GetClosureCheck(context.Background(), "acct_1")
 	if err != nil {
 		t.Fatalf("GetClosureCheck returned error: %v", err)
 	}
-	if !check.CanClose || check.OrganizationID != "acct_1" || check.ClosedAt != nil {
+	if check.CanClose || check.OrganizationID != "acct_1" || check.ClosedAt != nil {
 		t.Errorf("check = %+v", check)
+	}
+	if len(check.Blockers) != 2 || check.Blockers[0].Kind != "withdrawal_in_progress" ||
+		check.Blockers[1].Detail != "Balance must be zero." {
+		t.Errorf("blockers = %+v", check.Blockers)
 	}
 }
 

@@ -683,7 +683,16 @@ type ClosureCheck struct {
 	ClosedAt *time.Time `json:"closed_at"`
 
 	// Blockers lists the obligations that must be cleared before removal.
-	Blockers []string `json:"blockers"`
+	Blockers []ClosureBlocker `json:"blockers"`
+}
+
+// ClosureBlocker is one reason an account cannot be removed yet. Source:
+// https://docs.bachs.io/api-reference/accounts/check-account-closure
+type ClosureBlocker struct {
+	// Kind is the obligation, for example "withdrawal_in_progress".
+	Kind string `json:"kind"`
+	// Detail explains what must be cleared before closure.
+	Detail string `json:"detail"`
 }
 
 // GetClosureCheck previews account removal. The check does not reserve the

@@ -145,12 +145,14 @@ type PaymentCardDetails struct {
 	Brand string `json:"brand"`
 	// Last4 is the card's last four digits.
 	Last4 string `json:"last4"`
+	// CardholderName is the name on the card, when the network supplied it.
+	CardholderName *string `json:"cardholder_name"`
 	// ExpMonth and ExpYear are the card's expiry.
 	ExpMonth int `json:"exp_month"`
 	ExpYear  int `json:"exp_year"`
 	// Fingerprint names the card, so one card used by many customers can be
-	// spotted. Present on older card payments too where the record exists.
-	Fingerprint string `json:"fingerprint"`
+	// spotted. Null when Bachs has no fingerprint for this card.
+	Fingerprint *string `json:"fingerprint"`
 }
 
 // PaymentBankTransferDetails names the sender of a bank transfer payment:
@@ -163,11 +165,17 @@ type PaymentBankTransferDetails struct {
 	// SenderBank of the payer, as reported by the sending bank.
 	SenderBank *string `json:"sender_bank"`
 
+	// SenderBankCode of the payer's bank, when reported.
+	SenderBankCode *string `json:"sender_bank_code"`
+
 	// SenderAccountNumber of the payer, as reported by the sending bank.
 	SenderAccountNumber *string `json:"sender_account_number"`
 
 	// SessionID is the interbank session ID of the transfer.
 	SessionID *string `json:"session_id"`
+
+	// Narration the sender attached to the transfer, when provided.
+	Narration *string `json:"narration"`
 
 	// VirtualAccount is the account number that received the money, when the
 	// deposit landed in a virtual account.

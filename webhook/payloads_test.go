@@ -340,7 +340,8 @@ func TestCollectionSucceededCardFingerprint(t *testing.T) {
 	if d.PaymentMethodDetails == nil || d.PaymentMethodDetails.Card == nil {
 		t.Fatalf("card details missing: %+v", d.PaymentMethodDetails)
 	}
-	if d.PaymentMethodDetails.Card.Fingerprint != "card_abc123" {
-		t.Errorf("fingerprint = %q", d.PaymentMethodDetails.Card.Fingerprint)
+	fp := d.PaymentMethodDetails.Card.Fingerprint
+	if fp == nil || *fp != "card_abc123" {
+		t.Errorf("fingerprint = %v", fp)
 	}
 }

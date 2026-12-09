@@ -238,7 +238,8 @@ func TestPaymentCardFingerprint(t *testing.T) {
 		t.Fatalf("card details missing: %+v", p.PaymentMethodDetails)
 	}
 	card := p.PaymentMethodDetails.Card
-	if card.Brand != "visa" || card.Last4 != "4242" || card.Fingerprint != "card_abc123" || card.ExpYear != 2034 {
+	if card.Brand != "visa" || card.Last4 != "4242" || card.ExpYear != 2034 ||
+		card.Fingerprint == nil || *card.Fingerprint != "card_abc123" {
 		t.Errorf("card = %+v", card)
 	}
 }

@@ -109,11 +109,13 @@ type CollectionCardDetails struct {
 	Brand string `json:"brand"`
 	// Last4 is the card's last four digits.
 	Last4 string `json:"last4"`
+	// CardholderName is the name on the card, when supplied.
+	CardholderName *string `json:"cardholder_name"`
 	// ExpMonth and ExpYear are the card's expiry.
 	ExpMonth int `json:"exp_month"`
 	ExpYear  int `json:"exp_year"`
-	// Fingerprint identifies the card itself.
-	Fingerprint string `json:"fingerprint"`
+	// Fingerprint identifies the card itself; null when unavailable.
+	Fingerprint *string `json:"fingerprint"`
 }
 
 // CollectionSucceededData is the typed payload of a "collection.succeeded"

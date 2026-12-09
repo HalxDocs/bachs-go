@@ -357,3 +357,35 @@ func TestNoSubscriptionCreateMethod(t *testing.T) {
 		t.Error("SubscriptionService must not have a Create method")
 	}
 }
+
+func TestUpdateSubscriptionSeats(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not JSON: %v", err)
+		}
+		if got["seats"] != float64(5) {
+			t.Errorf("seats = %v, want 5", got["seats"])
+		}
+		if got["subscription_item_id"] != "si_1" {
+			t.Errorf("subscription_item_id = %v, want si_1", got["subscription_item_id"])
+		}
+		if got["proration_behavior"] != "next_cycle" {
+			t.Errorf("proration_behavior = %v", got["proration_behavior"])
+		}
+		io.WriteString(w, `{"subscription_id":"sub_1","status":"active","quantity":5,"seats":5}`)
+	})
+
+	sub, _, err := c.Subscriptions.Update(context.Background(), "sub_1", UpdateSubscriptionRequest{
+		Seats:              5,
+		SubscriptionItemID: "si_1",
+		ProrationBehavior:  "next_cycle",
+	})
+	if err != nil {
+		t.Fatalf("Update returned error: %v", err)
+	}
+	if sub.Seats == nil || *sub.Seats != 5 {
+		t.Errorf("Seats = %v, want 5", sub.Seats)
+	}
+}

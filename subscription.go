@@ -55,6 +55,10 @@ type Subscription struct {
 	// Quantity is the total billable quantity across the line items.
 	Quantity int `json:"quantity"`
 
+	// Seats is the billable seat count. It matches Quantity, and is null when
+	// the subscription has more than one priced item. Webhooks carry it too.
+	Seats *int `json:"seats"`
+
 	// CurrentPeriodStart is the start of the period being billed for, UTC.
 	CurrentPeriodStart time.Time `json:"current_period_start"`
 
@@ -132,6 +136,9 @@ type SubscriptionItem struct {
 	// Quantity is the billed quantity for this item.
 	Quantity int `json:"quantity"`
 
+	// Seats is the same count as Quantity on this item.
+	Seats int `json:"seats"`
+
 	// Recurring is always true for subscription items.
 	Recurring bool `json:"recurring"`
 
@@ -202,16 +209,26 @@ type SubscriptionItemPrice struct {
 }
 
 // UpdateSubscriptionRequest is the payload for Subscriptions.Update. Exactly
-// one intent must be set per request: change the plan (ProductID), move the
-// trial (TrialEnd), change the payment method (PaymentMethodID), or update
-// metadata (Metadata). Combining intents — or sending none — returns an error
-// before any request is made, matching the API's "combining intents returns
-// 400" rule. Source:
+// one intent must be set per request: change the plan (ProductID), change the
+// seat count (Seats), move the trial (TrialEnd), change the payment method
+// (PaymentMethodID), or update metadata (Metadata). Combining intents — or
+// sending none — returns an error before any request is made, matching the
+// API's "combining intents returns 400" rule. Source:
 // https://docs.bachs.io/api-reference/subscriptions/update-subscription
 type UpdateSubscriptionRequest struct {
 	// ProductID moves the subscription to this product (plan). The price is
 	// resolved from the product for the subscription's currency.
 	ProductID string `json:"product_id,omitempty"`
+
+	// Seats sets the new total seat count (not the number to add). Must be at
+	// least 1, and the subscription must be active, trialing, or past_due.
+	// Adding seats charges a prorated difference; removing seats credits it.
+	// Source: https://docs.bachs.io/guides/subscriptions/manage
+	Seats int `json:"seats,omitempty"`
+
+	// SubscriptionItemID selects which item to change when the subscription
+	// has more than one priced item. Required for plan or seat changes then.
+	SubscriptionItemID string `json:"subscription_item_id,omitempty"`
 
 	// TrialEnd moves the trial: a future time adds or extends it; a past or
 	// present time ends it and bills now.
@@ -236,12 +253,15 @@ type UpdateSubscriptionRequest struct {
 // combined or missing intents fails fast with a clear error instead of
 // reaching the API.
 func (r UpdateSubscriptionRequest) validate() error {
-	if r.ProrationBehavior != "" && r.ProductID == "" {
-		return errors.New("bachs: proration_behavior only applies to a plan change (product_id)")
+	if r.ProrationBehavior != "" && r.ProductID == "" && r.Seats == 0 {
+		return errors.New("bachs: proration_behavior only applies to a plan or seat change (product_id or seats)")
 	}
 
 	intents := 0
 	if r.ProductID != "" {
+		intents++
+	}
+	if r.Seats != 0 {
 		intents++
 	}
 	if r.TrialEnd != nil {
@@ -256,9 +276,9 @@ func (r UpdateSubscriptionRequest) validate() error {
 
 	switch {
 	case intents == 0:
-		return errors.New("bachs: UpdateSubscriptionRequest needs exactly one intent: set product_id, trial_end, payment_method_id, or metadata")
+		return errors.New("bachs: UpdateSubscriptionRequest needs exactly one intent: set product_id, seats, trial_end, payment_method_id, or metadata")
 	case intents > 1:
-		return errors.New("bachs: UpdateSubscriptionRequest combines multiple intents: set exactly one of product_id, trial_end, payment_method_id, or metadata")
+		return errors.New("bachs: UpdateSubscriptionRequest combines multiple intents: set exactly one of product_id, seats, trial_end, payment_method_id, or metadata")
 	}
 	return nil
 }

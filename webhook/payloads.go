@@ -318,6 +318,9 @@ type CustomerSubscriptionData struct {
 	// Quantity billed.
 	Quantity int `json:"quantity"`
 
+	// Seats is the same count as Quantity, or null with multiple items.
+	Seats *int `json:"seats"`
+
 	// CurrentPeriodStart is the start of the period being billed for, UTC.
 	CurrentPeriodStart time.Time `json:"current_period_start"`
 

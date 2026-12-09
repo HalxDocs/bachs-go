@@ -225,8 +225,8 @@ page, _, _ = client.Refunds.List(ctx, bachs.ListParams{})
 sub, _, _ := client.Subscriptions.Get(ctx, "sub_...")
 page, _, _ := client.Subscriptions.List(ctx, bachs.ListParams{})
 
-// Move to another plan, extend the trial, swap the payment method, or update
-// metadata — exactly one intent per call (enforced client-side):
+// Change the plan or seat count, extend the trial, swap the payment method,
+// or update metadata — exactly one intent per call (enforced client-side):
 sub, _, _ = client.Subscriptions.Update(ctx, "sub_...", bachs.UpdateSubscriptionRequest{
     ProductID: "prod_...",
 })
